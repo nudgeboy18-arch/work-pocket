@@ -274,7 +274,13 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
     L.appendChild(el);}
 }
 
-function render(){renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();}
+let _rendering=false;
+function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
+  renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();
+  // keep the page where it was, and don't yank focus while someone is typing a quantity
+  window.scrollTo(0,y);
+  if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again){again.focus();const v=again.value;again.value='';again.value=v;}}
+}
 
 // ---- clicks (delegated) ----
 document.addEventListener('click',e=>{
