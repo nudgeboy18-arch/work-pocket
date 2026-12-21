@@ -116,8 +116,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="chips" id="o-cats"></div>
       <div class="add" style="grid-template-columns:1fr"><input class="t" id="o-name" placeholder="Item name" autocomplete="off"></div>
       <div class="add" style="grid-template-columns:1fr 1fr auto;margin-top:8px">
-        <input class="t" id="o-have" type="number" inputmode="numeric" placeholder="on hand">
-        <input class="t" id="o-order" type="number" inputmode="numeric" placeholder="to order">
+        <input class="t" id="o-have" type="number" inputmode="decimal" step="any" placeholder="on hand">
+        <input class="t" id="o-order" type="number" inputmode="decimal" step="any" placeholder="to order">
         <button class="addbtn" id="o-add">Add</button>
       </div>
       <div id="o-list"></div>
@@ -219,8 +219,8 @@ function renderOrders(){const L=$('o-list');let items=arr(store.orders);
     if(showCat&&it.cat!==cur){cur=it.cat;html+='<div class="ocat">'+esc(it.cat||'(no category)')+'</div>';}
     html+=`<div class="item"><div class="nm">${esc(it.name)}</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <label class="qty">LEFT<input type="number" inputmode="numeric" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
-        <label class="qty">ORDER<input type="number" inputmode="numeric" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
+        <label class="qty">LEFT<input type="number" inputmode="decimal" step="any" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
+        <label class="qty">ORDER<input type="number" inputmode="decimal" step="any" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
         <button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button></div></div>`;
   }
   L.innerHTML=html;
