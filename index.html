@@ -59,6 +59,14 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .item:last-child{border-bottom:0}
 .nm{font-weight:700;font-size:16px}
 .sub{color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:99px;min-height:38px;padding:0 14px;font-weight:600;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.chips .addc{color:var(--gold-d);border-style:dashed}
+.qty{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--mute);font-weight:700;letter-spacing:.03em}
+.qty input{width:56px;min-height:42px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--field);font-size:17px;font-weight:700;padding:0;-moz-appearance:textfield}
+.qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ocat{font-size:12px;color:var(--gold-d);font-weight:700;margin:10px 0 2px}
 .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap;border:0;cursor:pointer}
 .b-todo{background:var(--red-bg);color:var(--red)}
 .b-ordered{background:var(--amber-bg);color:var(--amber)}
@@ -104,12 +112,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <section class="panel on" id="p-orders">
     <div class="card">
       <h2>To order</h2>
-      <p class="hint">Tap the status chip to move it: To order → Ordered → Received.</p>
-      <div class="add two">
-        <input class="t" id="o-name" placeholder="e.g. Coffee beans" autocomplete="off">
-        <input class="t" id="o-qty" placeholder="qty" autocomplete="off">
+      <p class="hint">Pick a category. For each item set how many are left and how many to order.</p>
+      <div class="chips" id="o-cats"></div>
+      <div class="add" style="grid-template-columns:1fr"><input class="t" id="o-name" placeholder="Item name" autocomplete="off"></div>
+      <div class="add" style="grid-template-columns:1fr 1fr auto;margin-top:8px">
+        <input class="t" id="o-have" type="number" inputmode="numeric" placeholder="on hand">
+        <input class="t" id="o-order" type="number" inputmode="numeric" placeholder="to order">
+        <button class="addbtn" id="o-add">Add</button>
       </div>
-      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="o-add">Add item</button></div>
       <div id="o-list"></div>
     </div>
   </section>
@@ -170,7 +180,7 @@ function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()
 
 let store = load();
 function load(){try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s)return s;}catch(e){}
-  return {orders:{},expiry:{},tasks:{},reminders:{},tab:'orders',theme:'auto'};}
+  return {orders:{},ordercats:{},expiry:{},tasks:{},reminders:{},tab:'orders',ocat:'__all__',theme:'auto'};}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
 let refs = {}; // firebase refs per section
 
@@ -186,20 +196,34 @@ function setTab(t){store.tab=t;save();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));}
 
-// ---- ORDERS ----
-const O_NEXT={todo:'ordered',ordered:'received',received:'todo'};
-const O_LBL={todo:'To order',ordered:'Ordered',received:'Received'};
+// ---- ORDERS (categories + on-hand / to-order) ----
+function cats(){return arr(store.ordercats).sort((a,b)=>(a.ts||0)-(b.ts||0));}
+function renderCats(){const C=$('o-cats');if(!C)return;
+  let h='<button data-cat="__all__" aria-pressed="'+(store.ocat==='__all__')+'">All</button>';
+  for(const c of cats())h+='<button data-cat="'+esc(c.name)+'" aria-pressed="'+(store.ocat===c.name)+'">'+esc(c.name)+'</button>';
+  h+='<button class="addc" id="o-addcat">＋ Category</button>';
+  C.innerHTML=h;}
+$('o-cats').addEventListener('click',e=>{
+  if(e.target.id==='o-addcat'){const n=prompt('New category (e.g. Vegetables, Coca-Cola):');if(n&&n.trim()){write('ordercats',nid(),{name:n.trim(),ts:Date.now()});store.ocat=n.trim();save();}return;}
+  const b=e.target.closest('[data-cat]');if(b){store.ocat=b.getAttribute('data-cat');save();renderCats();renderOrders();}});
 $('o-add').onclick=()=>{const name=$('o-name').value.trim();if(!name)return;
-  write('orders',nid(),{name,qty:$('o-qty').value.trim(),status:'todo',ts:Date.now()});
-  $('o-name').value='';$('o-qty').value='';};
-function renderOrders(){const L=$('o-list');const items=arr(store.orders).sort((a,b)=>(a.status==='received')-(b.status==='received')||(a.ts||0)-(b.ts||0));
-  L.innerHTML=items.length?'':'<div class="empty">Nothing to order yet 👍</div>';
-  for(const it of items){const el=document.createElement('div');el.className='item';
-    el.innerHTML=`<div><div class="nm">${esc(it.name)}</div>${it.qty?`<div class="sub">Qty: ${esc(it.qty)}</div>`:''}</div>
+  let cat=store.ocat;if(cat==='__all__'){const l=cats();if(!l.length){alert('Add a category first (tap ＋ Category).');return;}cat=l[0].name;}
+  write('orders',nid(),{name,cat,have:+($('o-have').value||0),order:+($('o-order').value||0),ts:Date.now()});
+  $('o-name').value='';$('o-have').value='';$('o-order').value='';};
+function renderOrders(){const L=$('o-list');let items=arr(store.orders);
+  if(store.ocat!=='__all__')items=items.filter(it=>it.cat===store.ocat);
+  items.sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.ts||0)-(b.ts||0));
+  if(!items.length){L.innerHTML='<div class="empty">No items here yet. Add one above 👆</div>';return;}
+  let html='',cur=null,showCat=(store.ocat==='__all__');
+  for(const it of items){
+    if(showCat&&it.cat!==cur){cur=it.cat;html+='<div class="ocat">'+esc(it.cat||'(no category)')+'</div>';}
+    html+=`<div class="item"><div class="nm">${esc(it.name)}</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <button class="badge b-${it.status}" data-cyc="${it.id}">${O_LBL[it.status]||'To order'}</button>
-        <button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button></div>`;
-    L.appendChild(el);}
+        <label class="qty">LEFT<input type="number" inputmode="numeric" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
+        <label class="qty">ORDER<input type="number" inputmode="numeric" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
+        <button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button></div></div>`;
+  }
+  L.innerHTML=html;
 }
 
 // ---- EXPIRY ----
@@ -249,7 +273,7 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
     L.appendChild(el);}
 }
 
-function render(){renderOrders();renderExpiry();renderTasks();renderReminders();}
+function render(){renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();}
 
 // ---- clicks (delegated) ----
 document.addEventListener('click',e=>{
@@ -257,7 +281,8 @@ document.addEventListener('click',e=>{
   const dn=e.target.closest('[data-done]'); if(dn){const id=dn.getAttribute('data-done');const t=store.tasks[id];if(t)patch('tasks',id,{done:!t.done});return;}
   const del=e.target.closest('[data-del]'); if(del){const [sec,id,name]=del.getAttribute('data-del').split('|');askDel(sec,id,name);}
 });
-['o-name','o-qty'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('o-add').click();}));
+document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f){const p=f.getAttribute('data-field').split('|');patch(p[0],p[1],{[p[2]]:+f.value||0});}});
+['o-name','o-have','o-order'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('o-add').click();}));
 ['e-name','e-days'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('e-add').click();}));
 
 // ---- delete confirm ----
@@ -281,7 +306,7 @@ try{
   firebase.initializeApp(firebaseConfig);
   const db=firebase.database();
   if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
-  ['orders','expiry','tasks','reminders'].forEach(sec=>{
+  ['orders','ordercats','expiry','tasks','reminders'].forEach(sec=>{
     const r=db.ref('pocket/'+sec);refs[sec]=r;
     r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
       ()=>setSync('⚠ Offline — showing this phone','warn'));
