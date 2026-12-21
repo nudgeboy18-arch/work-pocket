@@ -190,11 +190,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
     <div class="card">
       <h2 id="pl-seldate" style="font-size:16px">—</h2>
-      <p class="hint">Tap a type, write the note, Add.</p>
-      <div class="chips" id="pl-types"></div>
-      <div class="add"><input class="t" id="pl-text" placeholder="e.g. Mario day off" autocomplete="off"></div>
-      <div class="add" style="grid-template-columns:1fr auto;margin-top:8px"><input class="t" id="pl-who" placeholder="who (optional)" autocomplete="off"><button class="addbtn" id="pl-add">Add</button></div>
-      <div id="pl-entries"></div>
+      <p class="hint">Write the note for this day — it saves by itself.</p>
+      <textarea class="t" id="pl-note" rows="5" placeholder="Type a note for this day…" style="min-height:130px"></textarea>
+      <p class="sub" id="pl-saved" style="margin-top:6px;min-height:16px"></p>
     </div>
   </section>
 
@@ -325,36 +323,29 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
 }
 
 let _rendering=false;
-// ---- PLANNER (calendar + day notes) ----
-const PTYPES=[['Day off','b-blue'],['Ferie','b-green'],['Important','b-red'],['Note','b-note']];
-function pcls(t){const f=PTYPES.find(x=>x[0]===t);return f?f[1]:'b-note';}
+// ---- PLANNER (calendar + one note per day) ----
 function fmtFull(d){return WD[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
-function renderPTypes(){const C=$('pl-types');if(!C)return;C.innerHTML=PTYPES.map(function(x){return '<button data-pt="'+x[0]+'" aria-pressed="'+(store.ptype===x[0])+'">'+x[0]+'</button>';}).join('');}
 function renderPlanner(){const cal=$('pl-cal');if(!cal)return;const mo=store.pmon||{y:new Date().getFullYear(),m:new Date().getMonth()};store.pmon=mo;
   const y=mo.y,m=mo.m,first=new Date(y,m,1),startDow=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
-  const cnt={};for(const e of arr(store.planner))cnt[e.date]=(cnt[e.date]||0)+1;
+  const P=store.planner||{};
   $('pl-title').textContent=MONTHS[m]+' '+y;
   const todayISO=toISO(midnight(new Date()));
   let h='<div class="cal-dow">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(function(d){return '<span>'+d+'</span>';}).join('')+'</div><div class="cal-grid">';
   for(let i=0;i<startDow;i++)h+='<div class="cal-cell empty"></div>';
   for(let d=1;d<=days;d++){const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     const cls=['cal-cell'];if(iso===todayISO)cls.push('today');if(iso===store.psel)cls.push('sel');
-    h+='<button class="'+cls.join(' ')+'" data-date="'+iso+'">'+d+(cnt[iso]?'<span class="dot"></span>':'')+'</button>';}
-  h+='</div>';cal.innerHTML=h;renderPTypes();renderPlanDay();}
-function renderPlanDay(){const sel=store.psel,L=$('pl-entries');if(!L)return;
-  $('pl-seldate').textContent=sel?fmtFull(new Date(sel+'T00:00')):'Pick a date';
-  const items=arr(store.planner).filter(function(e){return e.date===sel;}).sort((a,b)=>(a.ts||0)-(b.ts||0));
-  if(!items.length){L.innerHTML='<div class="empty">No notes for this day</div>';return;}
-  let html='';for(const e of items){const who=e.who?' · 👤 '+esc(e.who):'';
-    html+='<div class="item"><div><span class="badge '+pcls(e.type)+'">'+esc(e.type)+'</span> <span class="nm" style="font-weight:500">'+esc(e.text)+'</span>'+(who?'<div class="sub">'+who.slice(3)+'</div>':'')+'</div><button class="x" data-del="planner|'+e.id+'|'+esc(e.text)+'">✕</button></div>';}
-  L.innerHTML=html;}
+    const has=P[iso]&&P[iso].text;
+    h+='<button class="'+cls.join(' ')+'" data-date="'+iso+'">'+d+(has?'<span class="dot"></span>':'')+'</button>';}
+  h+='</div>';cal.innerHTML=h;renderPlanDay();}
+function renderPlanDay(){const sel=store.psel;$('pl-seldate').textContent=sel?fmtFull(new Date(sel+'T00:00')):'Pick a date';
+  const ta=$('pl-note');if(ta&&document.activeElement!==ta){ta.value=(store.planner[sel]&&store.planner[sel].text)||'';}
+  $('pl-saved').textContent='';}
 $('pl-prev').onclick=()=>{const m=store.pmon;let y=m.y,mm=m.m-1;if(mm<0){mm=11;y--;}store.pmon={y:y,m:mm};save();renderPlanner();};
 $('pl-next').onclick=()=>{const m=store.pmon;let y=m.y,mm=m.m+1;if(mm>11){mm=0;y++;}store.pmon={y:y,m:mm};save();renderPlanner();};
 $('pl-cal').addEventListener('click',e=>{const b=e.target.closest('[data-date]');if(b){store.psel=b.getAttribute('data-date');save();renderPlanner();}});
-$('pl-types').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b){store.ptype=b.getAttribute('data-pt');save();renderPTypes();}});
-$('pl-add').onclick=()=>{const text=$('pl-text').value.trim();if(!text||!store.psel)return;
-  write('planner',nid(),{date:store.psel,type:store.ptype||'Note',text:text,who:$('pl-who').value.trim(),ts:Date.now()});
-  $('pl-text').value='';$('pl-who').value='';};
+$('pl-note').addEventListener('change',()=>{const sel=store.psel;if(!sel)return;const v=$('pl-note').value.trim();
+  if(v)write('planner',sel,{text:v,ts:Date.now()});else remove('planner',sel);
+  $('pl-saved').textContent='✓ saved';});
 
 function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
   renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();
