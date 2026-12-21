@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Work Pocket</title>
+<meta name="theme-color" content="#232323">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pocket">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#141413);--card:light-dark(#fff,#1f1e1c);--ink:light-dark(#232323,#f1ede4);
+--mute:light-dark(#77736b,#a29d93);--line:light-dark(#e6e1d6,#34322e);--gold:#e9c47f;--gold-d:light-dark(#9a7330,#e9c47f);
+--on-gold:#232323;--field:light-dark(#faf8f3,#282724);--top:#232323;
+--red:light-dark(#b42318,#ff8a80);--red-bg:light-dark(#fde8e6,#3a1e1b);
+--amber:light-dark(#9a6a00,#f2c14e);--amber-bg:light-dark(#fdf3dc,#33290f);
+--green:light-dark(#1f7a3d,#7ddc9a);--green-bg:light-dark(#e3f4e8,#17301f);
+--blue:light-dark(#2a5aa0,#8ab4f0);--blue-bg:light-dark(#e6eefb,#17233a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--top);color:#f4f1ea;padding:calc(16px + env(safe-area-inset-top)) 16px 0}
+.wrap{max-width:620px;margin:0 auto}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font:italic 600 30px/1.05 "Playfair Display",Georgia,serif;margin:0}
+h1 span{color:var(--gold)}
+.hbtns{display:flex;gap:6px}
+.gear{background:none;border:1px solid #4a4843;border-radius:10px;color:#f4f1ea;min-height:38px;padding:0 11px;font-size:14px}
+#refresh{font-size:18px;padding:0 12px}
+.sync{color:#9a958b;font-size:12px;margin:6px 0 0;min-height:15px}
+.sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:12px}
+.tabs button{border:0;border-radius:12px 12px 0 0;min-height:50px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 2px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs button .ic{font-size:18px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:14px 16px 48px}
+.panel{display:none}
+.panel.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font-size:18px;margin:0 0 2px}
+.hint{font-size:13px;color:var(--mute);margin:0 0 12px}
+.add{display:grid;gap:8px;margin-bottom:6px}
+.add.two{grid-template-columns:1fr 84px}
+.add.row{grid-template-columns:1fr auto}
+input.t,select.t,textarea.t{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:0 12px;font-size:16px}
+textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
+.addbtn{min-height:48px;border:0;border-radius:12px;background:var(--gold);color:var(--on-gold);font-weight:700;font-size:15px;padding:0 16px}
+.item{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.nm{font-weight:700;font-size:16px}
+.sub{color:var(--mute);font-size:13px}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap;border:0;cursor:pointer}
+.b-todo{background:var(--red-bg);color:var(--red)}
+.b-ordered{background:var(--amber-bg);color:var(--amber)}
+.b-received{background:var(--green-bg);color:var(--green)}
+.b-green{background:var(--green-bg);color:var(--green)}
+.b-amber{background:var(--amber-bg);color:var(--amber)}
+.b-red{background:var(--red-bg);color:var(--red)}
+.chk{width:26px;height:26px;border:2px solid var(--mute);border-radius:7px;background:none;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--green);flex:none}
+.item.done .nm{text-decoration:line-through;color:var(--mute)}
+.x{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 6px;line-height:1}
+.empty{color:var(--mute);text-align:center;padding:22px 8px;font-size:15px}
+.foot{color:var(--mute);font-size:12px;text-align:center;margin-top:18px;line-height:1.6}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);max-width:340px;width:92%}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dlg{padding:20px}.dlg h3{margin:0 0 6px;font-size:18px}.dlg p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.dlg .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600}
+.dlg button.go{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1>Work <span>Pocket</span></h1>
+      <div class="hbtns">
+        <button class="gear" id="refresh" title="Get the latest version">↻</button>
+        <button class="gear" id="theme">Theme</button>
+      </div>
+    </div>
+    <p class="sync" id="sync">Connecting…</p>
+    <div class="tabs" role="tablist">
+      <button data-tab="orders"   aria-selected="true"><span class="ic">📋</span>Orders</button>
+      <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry</button>
+      <button data-tab="tasks"    aria-selected="false"><span class="ic">✅</span>Tasks</button>
+      <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Reminders</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ORDERS -->
+  <section class="panel on" id="p-orders">
+    <div class="card">
+      <h2>To order</h2>
+      <p class="hint">Tap the status chip to move it: To order → Ordered → Received.</p>
+      <div class="add two">
+        <input class="t" id="o-name" placeholder="e.g. Coffee beans" autocomplete="off">
+        <input class="t" id="o-qty" placeholder="qty" autocomplete="off">
+      </div>
+      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="o-add">Add item</button></div>
+      <div id="o-list"></div>
+    </div>
+  </section>
+  <!-- EXPIRY -->
+  <section class="panel" id="p-expiry">
+    <div class="card">
+      <h2>Expiry dates</h2>
+      <p class="hint">Expiry = date added + shelf life. 🟢 ok · 🟠 ≤7 days · 🔴 expired. Tap a product to edit.</p>
+      <div class="add two">
+        <input class="t" id="e-name" placeholder="e.g. Birra Italy" autocomplete="off">
+        <input class="t" id="e-days" type="number" inputmode="numeric" placeholder="days">
+      </div>
+      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="e-add">Add</button></div>
+      <div id="e-list"></div>
+    </div>
+  </section>
+  <!-- TASKS -->
+  <section class="panel" id="p-tasks">
+    <div class="card">
+      <h2>Crew tasks</h2>
+      <p class="hint">Tick when done. Add who it's for and a due date if you like.</p>
+      <div class="add"><input class="t" id="t-text" placeholder="e.g. Clean the coffee machine" autocomplete="off"></div>
+      <div class="add two" style="margin-top:8px">
+        <input class="t" id="t-who" placeholder="who (optional)" autocomplete="off">
+        <input class="t" id="t-due" type="date">
+      </div>
+      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="t-add">Add task</button></div>
+      <div id="t-list"></div>
+    </div>
+  </section>
+  <!-- REMINDERS -->
+  <section class="panel" id="p-reminders">
+    <div class="card">
+      <h2>Reminders</h2>
+      <p class="hint">Notes everyone at work can see.</p>
+      <div class="add"><textarea class="t" id="r-text" placeholder="e.g. Delivery comes every Tuesday morning"></textarea></div>
+      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="r-add">Add reminder</button></div>
+      <div id="r-list"></div>
+    </div>
+  </section>
+
+  <p class="foot">Shared across your team's phones in real time.<br>Works offline too — changes sync when back online.</p>
+</main>
+
+<dialog id="confirm"><div class="dlg"><h3>Delete?</h3><p id="cfMsg"></p>
+  <div class="btns"><button id="cfNo">Cancel</button><button class="go" id="cfYes">Delete</button></div></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function midnight(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
+function addDays(d,n){const x=midnight(d);x.setDate(x.getDate()+n);return x;}
+function dayDiff(a,b){return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/DAY);}
+function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
+
+let store = load();
+function load(){try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s)return s;}catch(e){}
+  return {orders:{},expiry:{},tasks:{},reminders:{},tab:'orders',theme:'auto'};}
+function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
+let refs = {}; // firebase refs per section
+
+function arr(obj){return Object.keys(obj||{}).map(k=>({id:k,...obj[k]}));}
+function write(sec,id,val){ if(refs[sec]) refs[sec].child(id).set(val); else {store[sec][id]=val;save();render();} }
+function patch(sec,id,val){ const cur=(store[sec]||{})[id]||{}; write(sec,id,{...cur,...val}); }
+function remove(sec,id){ if(refs[sec]) refs[sec].child(id).remove(); else {delete store[sec][id];save();render();} }
+const nid = () => 'i'+Date.now()+Math.floor(Math.random()*1000);
+
+// ---- tabs ----
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setTab(t){store.tab=t;save();
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));}
+
+// ---- ORDERS ----
+const O_NEXT={todo:'ordered',ordered:'received',received:'todo'};
+const O_LBL={todo:'To order',ordered:'Ordered',received:'Received'};
+$('o-add').onclick=()=>{const name=$('o-name').value.trim();if(!name)return;
+  write('orders',nid(),{name,qty:$('o-qty').value.trim(),status:'todo',ts:Date.now()});
+  $('o-name').value='';$('o-qty').value='';};
+function renderOrders(){const L=$('o-list');const items=arr(store.orders).sort((a,b)=>(a.status==='received')-(b.status==='received')||(a.ts||0)-(b.ts||0));
+  L.innerHTML=items.length?'':'<div class="empty">Nothing to order yet 👍</div>';
+  for(const it of items){const el=document.createElement('div');el.className='item';
+    el.innerHTML=`<div><div class="nm">${esc(it.name)}</div>${it.qty?`<div class="sub">Qty: ${esc(it.qty)}</div>`:''}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="badge b-${it.status}" data-cyc="${it.id}">${O_LBL[it.status]||'To order'}</button>
+        <button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button></div>`;
+    L.appendChild(el);}
+}
+
+// ---- EXPIRY ----
+$('e-add').onclick=()=>{const name=$('e-name').value.trim();const days=parseInt($('e-days').value,10);
+  if(!name||!(days>=0))return;write('expiry',nid(),{name,days,start:toISO(new Date()),ts:Date.now()});
+  $('e-name').value='';$('e-days').value='';};
+function expInfo(it){const start=it.start?midnight(new Date(it.start+'T00:00')):midnight(new Date());
+  const exp=addDays(start,it.days||0);const today=midnight(new Date());
+  const ref=(+start>+today)?start:today;const left=dayDiff(ref,exp);
+  let cls='b-green',txt=left+' days left';
+  if(left<0){cls='b-red';txt=(-left)+' days ago · EXPIRED';}else if(left===0){cls='b-red';txt='EXPIRES TODAY';}
+  else if(left<=7){cls='b-amber';txt=left+(left===1?' day left':' days left');}
+  return {exp,cls,txt};}
+function renderExpiry(){const L=$('e-list');const items=arr(store.expiry).map(it=>({...it,_i:expInfo(it)})).sort((a,b)=>+a._i.exp-+b._i.exp);
+  L.innerHTML=items.length?'':'<div class="empty">No products yet. Add one above 👆</div>';
+  for(const it of items){const el=document.createElement('div');el.className='item';
+    el.innerHTML=`<div><div class="nm">${esc(it.name)}</div><div class="sub">${it.days} day shelf life · exp ${fmtD(it._i.exp)}</div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="badge ${it._i.cls}">${it._i.txt}</span>
+        <button class="x" data-del="expiry|${it.id}|${esc(it.name)}">✕</button></div>`;
+    L.appendChild(el);}
+}
+
+// ---- TASKS ----
+$('t-add').onclick=()=>{const text=$('t-text').value.trim();if(!text)return;
+  write('tasks',nid(),{text,who:$('t-who').value.trim(),due:$('t-due').value||'',done:false,ts:Date.now()});
+  $('t-text').value='';$('t-who').value='';$('t-due').value='';};
+function renderTasks(){const L=$('t-list');const items=arr(store.tasks).sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(a.ts||0)-(b.ts||0));
+  L.innerHTML=items.length?'':'<div class="empty">No tasks yet ✨</div>';
+  for(const it of items){const el=document.createElement('div');el.className='item'+(it.done?' done':'');
+    const meta=[it.who?('👤 '+esc(it.who)):'',it.due?('📅 '+esc(it.due)):''].filter(Boolean).join(' · ');
+    el.innerHTML=`<div style="display:flex;gap:10px;align-items:center">
+        <button class="chk" data-done="${it.id}">${it.done?'✓':''}</button>
+        <div><div class="nm">${esc(it.text)}</div>${meta?`<div class="sub">${meta}</div>`:''}</div></div>
+      <button class="x" data-del="tasks|${it.id}|${esc(it.text)}">✕</button>`;
+    L.appendChild(el);}
+}
+
+// ---- REMINDERS ----
+$('r-add').onclick=()=>{const text=$('r-text').value.trim();if(!text)return;
+  write('reminders',nid(),{text,ts:Date.now()});$('r-text').value='';};
+function renderReminders(){const L=$('r-list');const items=arr(store.reminders).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  L.innerHTML=items.length?'':'<div class="empty">No reminders yet 🔔</div>';
+  for(const it of items){const el=document.createElement('div');el.className='item';
+    el.innerHTML=`<div class="nm" style="font-weight:500;white-space:pre-wrap">${esc(it.text)}</div>
+      <button class="x" data-del="reminders|${it.id}|${esc((it.text||'').slice(0,30))}">✕</button>`;
+    L.appendChild(el);}
+}
+
+function render(){renderOrders();renderExpiry();renderTasks();renderReminders();}
+
+// ---- clicks (delegated) ----
+document.addEventListener('click',e=>{
+  const cyc=e.target.closest('[data-cyc]'); if(cyc){const id=cyc.getAttribute('data-cyc');const o=store.orders[id];if(o)patch('orders',id,{status:O_NEXT[o.status||'todo']});return;}
+  const dn=e.target.closest('[data-done]'); if(dn){const id=dn.getAttribute('data-done');const t=store.tasks[id];if(t)patch('tasks',id,{done:!t.done});return;}
+  const del=e.target.closest('[data-del]'); if(del){const [sec,id,name]=del.getAttribute('data-del').split('|');askDel(sec,id,name);}
+});
+['o-name','o-qty'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('o-add').click();}));
+['e-name','e-days'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('e-add').click();}));
+
+// ---- delete confirm ----
+let del=null;
+function askDel(sec,id,name){del={sec,id};$('cfMsg').textContent='Remove "'+(name||'this')+'"?';$('confirm').showModal();}
+$('cfNo').onclick=()=>$('confirm').close();
+$('cfYes').onclick=()=>{if(del)remove(del.sec,del.id);$('confirm').close();};
+
+// ---- theme + refresh ----
+function applyTheme(){const t=store.theme||'auto';if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);}
+$('theme').onclick=()=>{const o=['auto','light','dark'];store.theme=o[(o.indexOf(store.theme||'auto')+1)%3];save();applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';};
+$('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=location.pathname+'?v='+Date.now();};
+
+// ---- init + cloud ----
+applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
+setTab(store.tab||'orders');render();
+
+const firebaseConfig={apiKey:"AIzaSyB9FYv7_bloJkCIDo5uoxOAqy_X-2JxhEs",authDomain:"nudgeboy.firebaseapp.com",databaseURL:"https://nudgeboy-default-rtdb.europe-west1.firebasedatabase.app",projectId:"nudgeboy",storageBucket:"nudgeboy.firebasestorage.app",messagingSenderId:"394105890983",appId:"1:394105890983:web:e6114746a9087bf0cc1382"};
+function setSync(t,cls){const el=$('sync');if(el){el.textContent=t;el.className='sync'+(cls?' '+cls:'');}}
+try{
+  firebase.initializeApp(firebaseConfig);
+  const db=firebase.database();
+  if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
+  ['orders','expiry','tasks','reminders'].forEach(sec=>{
+    const r=db.ref('pocket/'+sec);refs[sec]=r;
+    r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
+      ()=>setSync('⚠ Offline — showing this phone','warn'));
+  });
+  db.ref('.info/connected').on('value',s=>{if(!s.val())setSync('⚠ Offline — changes sync when back online','warn');});
+}catch(e){setSync('⚠ Offline — saved on this phone only','warn');}
+</script>
+</body>
+</html>
