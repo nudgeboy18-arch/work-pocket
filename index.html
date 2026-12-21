@@ -39,8 +39,8 @@ h1 span{color:var(--gold)}
 #refresh{font-size:18px;padding:0 12px}
 .sync{color:#9a958b;font-size:12px;margin:6px 0 0;min-height:15px}
 .sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:12px}
-.tabs button{border:0;border-radius:12px 12px 0 0;min-height:50px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 2px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:12px}
+.tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 1px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .tabs button .ic{font-size:18px}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:14px 16px 48px}
@@ -78,6 +78,20 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .b-green{background:var(--green-bg);color:var(--green)}
 .b-amber{background:var(--amber-bg);color:var(--amber)}
 .b-red{background:var(--red-bg);color:var(--red)}
+.b-blue{background:var(--blue-bg);color:var(--blue)}
+.b-note{background:var(--line);color:var(--mute)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-head h2{margin:0;font-size:19px}
+.calnav{min-height:44px;min-width:46px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:22px;line-height:1}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+.cal-dow span{text-align:center;font-size:11px;font-weight:700;color:var(--mute)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-cell{position:relative;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:15px;font-weight:600;color:var(--ink)}
+.cal-cell.empty{border:0;background:none}
+.cal-cell.today{border-color:var(--gold);color:var(--gold-d)}
+.cal-cell.sel{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.cal-cell .dot{position:absolute;left:50%;transform:translateX(-50%);bottom:5px;width:6px;height:6px;border-radius:50%;background:var(--gold-d)}
+.cal-cell.sel .dot{background:var(--on-gold)}
 .chk{width:26px;height:26px;border:2px solid var(--mute);border-radius:7px;background:none;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--green);flex:none}
 .item.done .nm{text-decoration:line-through;color:var(--mute)}
 .x{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 6px;line-height:1}
@@ -107,6 +121,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry</button>
       <button data-tab="tasks"    aria-selected="false"><span class="ic">✅</span>Tasks</button>
       <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Reminders</button>
+      <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
     </div>
   </div>
 </header>
@@ -167,6 +182,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
   </section>
 
+  <!-- PLANNER -->
+  <section class="panel" id="p-planner">
+    <div class="card">
+      <div class="cal-head"><button class="calnav" id="pl-prev">‹</button><h2 id="pl-title">—</h2><button class="calnav" id="pl-next">›</button></div>
+      <div id="pl-cal"></div>
+    </div>
+    <div class="card">
+      <h2 id="pl-seldate" style="font-size:16px">—</h2>
+      <p class="hint">Tap a type, write the note, Add.</p>
+      <div class="chips" id="pl-types"></div>
+      <div class="add"><input class="t" id="pl-text" placeholder="e.g. Mario day off" autocomplete="off"></div>
+      <div class="add" style="grid-template-columns:1fr auto;margin-top:8px"><input class="t" id="pl-who" placeholder="who (optional)" autocomplete="off"><button class="addbtn" id="pl-add">Add</button></div>
+      <div id="pl-entries"></div>
+    </div>
+  </section>
+
   <p class="foot">Shared across your team's phones in real time.<br>Works offline too — changes sync when back online.</p>
 </main>
 
@@ -177,6 +208,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num = v => {const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n;}; // accepts "1,5" or "1.5"
 function midnight(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
@@ -187,7 +219,7 @@ function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()
 
 let store = load();
 function load(){try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s)return s;}catch(e){}
-  return {orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},tab:'orders',osrc:'',ocat:'__all__',theme:'auto'};}
+  return {orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},tab:'orders',osrc:'',ocat:'__all__',psel:'',pmon:null,ptype:'Note',theme:'auto'};}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
 let refs = {}; // firebase refs per section
 
@@ -293,8 +325,39 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
 }
 
 let _rendering=false;
+// ---- PLANNER (calendar + day notes) ----
+const PTYPES=[['Day off','b-blue'],['Ferie','b-green'],['Important','b-red'],['Note','b-note']];
+function pcls(t){const f=PTYPES.find(x=>x[0]===t);return f?f[1]:'b-note';}
+function fmtFull(d){return WD[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
+function renderPTypes(){const C=$('pl-types');if(!C)return;C.innerHTML=PTYPES.map(function(x){return '<button data-pt="'+x[0]+'" aria-pressed="'+(store.ptype===x[0])+'">'+x[0]+'</button>';}).join('');}
+function renderPlanner(){const cal=$('pl-cal');if(!cal)return;const mo=store.pmon||{y:new Date().getFullYear(),m:new Date().getMonth()};store.pmon=mo;
+  const y=mo.y,m=mo.m,first=new Date(y,m,1),startDow=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
+  const cnt={};for(const e of arr(store.planner))cnt[e.date]=(cnt[e.date]||0)+1;
+  $('pl-title').textContent=MONTHS[m]+' '+y;
+  const todayISO=toISO(midnight(new Date()));
+  let h='<div class="cal-dow">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(function(d){return '<span>'+d+'</span>';}).join('')+'</div><div class="cal-grid">';
+  for(let i=0;i<startDow;i++)h+='<div class="cal-cell empty"></div>';
+  for(let d=1;d<=days;d++){const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const cls=['cal-cell'];if(iso===todayISO)cls.push('today');if(iso===store.psel)cls.push('sel');
+    h+='<button class="'+cls.join(' ')+'" data-date="'+iso+'">'+d+(cnt[iso]?'<span class="dot"></span>':'')+'</button>';}
+  h+='</div>';cal.innerHTML=h;renderPTypes();renderPlanDay();}
+function renderPlanDay(){const sel=store.psel,L=$('pl-entries');if(!L)return;
+  $('pl-seldate').textContent=sel?fmtFull(new Date(sel+'T00:00')):'Pick a date';
+  const items=arr(store.planner).filter(function(e){return e.date===sel;}).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  if(!items.length){L.innerHTML='<div class="empty">No notes for this day</div>';return;}
+  let html='';for(const e of items){const who=e.who?' · 👤 '+esc(e.who):'';
+    html+='<div class="item"><div><span class="badge '+pcls(e.type)+'">'+esc(e.type)+'</span> <span class="nm" style="font-weight:500">'+esc(e.text)+'</span>'+(who?'<div class="sub">'+who.slice(3)+'</div>':'')+'</div><button class="x" data-del="planner|'+e.id+'|'+esc(e.text)+'">✕</button></div>';}
+  L.innerHTML=html;}
+$('pl-prev').onclick=()=>{const m=store.pmon;let y=m.y,mm=m.m-1;if(mm<0){mm=11;y--;}store.pmon={y:y,m:mm};save();renderPlanner();};
+$('pl-next').onclick=()=>{const m=store.pmon;let y=m.y,mm=m.m+1;if(mm>11){mm=0;y++;}store.pmon={y:y,m:mm};save();renderPlanner();};
+$('pl-cal').addEventListener('click',e=>{const b=e.target.closest('[data-date]');if(b){store.psel=b.getAttribute('data-date');save();renderPlanner();}});
+$('pl-types').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b){store.ptype=b.getAttribute('data-pt');save();renderPTypes();}});
+$('pl-add').onclick=()=>{const text=$('pl-text').value.trim();if(!text||!store.psel)return;
+  write('planner',nid(),{date:store.psel,type:store.ptype||'Note',text:text,who:$('pl-who').value.trim(),ts:Date.now()});
+  $('pl-text').value='';$('pl-who').value='';};
+
 function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
-  renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();
+  renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();
   // keep the page where it was, and don't yank focus while someone is typing a quantity
   window.scrollTo(0,y);
   if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again){again.focus();const v=again.value;again.value='';again.value=v;}}
@@ -323,6 +386,8 @@ $('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=loc
 
 // ---- init + cloud ----
 applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
+store.psel = toISO(midnight(new Date()));
+store.pmon = {y:new Date().getFullYear(), m:new Date().getMonth()};
 setTab(store.tab||'orders');render();
 
 const firebaseConfig={apiKey:"AIzaSyB9FYv7_bloJkCIDo5uoxOAqy_X-2JxhEs",authDomain:"nudgeboy.firebaseapp.com",databaseURL:"https://nudgeboy-default-rtdb.europe-west1.firebasedatabase.app",projectId:"nudgeboy",storageBucket:"nudgeboy.firebasestorage.app",messagingSenderId:"394105890983",appId:"1:394105890983:web:e6114746a9087bf0cc1382"};
@@ -331,7 +396,7 @@ try{
   firebase.initializeApp(firebaseConfig);
   const db=firebase.database();
   if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
-  ['orders','ordercats','ordersrc','expiry','tasks','reminders'].forEach(sec=>{
+  ['orders','ordercats','ordersrc','expiry','tasks','reminders','planner'].forEach(sec=>{
     const r=db.ref('pocket/'+sec);refs[sec]=r;
     r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
       ()=>setSync('⚠ Offline — showing this phone','warn'));
