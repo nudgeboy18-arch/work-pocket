@@ -63,6 +63,10 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .chips button{border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:99px;min-height:38px;padding:0 14px;font-weight:600;font-size:14px}
 .chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
 .chips .addc{color:var(--gold-d);border-style:dashed}
+.srctabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.srctabs button{border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:10px;min-height:42px;padding:0 16px;font-weight:700;font-size:15px}
+.srctabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.srctabs .adds{color:var(--gold-d);border-style:dashed;font-weight:600}
 .qty{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--mute);font-weight:700;letter-spacing:.03em}
 .qty input{width:56px;min-height:42px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--field);font-size:17px;font-weight:700;padding:0;-moz-appearance:textfield}
 .qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -112,7 +116,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <section class="panel on" id="p-orders">
     <div class="card">
       <h2>To order</h2>
-      <p class="hint">Pick a category. For each item set how many are left and how many to order.</p>
+      <p class="hint">Pick a supplier, then a category. Set how many are left and how many to order.</p>
+      <div class="srctabs" id="o-srcs"></div>
       <div class="chips" id="o-cats"></div>
       <div class="add" style="grid-template-columns:1fr"><input class="t" id="o-name" placeholder="Item name" autocomplete="off"></div>
       <div class="add" style="grid-template-columns:1fr 1fr auto;margin-top:8px">
@@ -120,6 +125,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <input class="t" id="o-order" type="text" inputmode="decimal" autocomplete="off" placeholder="to order">
         <button class="addbtn" id="o-add">Add</button>
       </div>
+      <input class="t" id="o-search" placeholder="🔍 Search this supplier…" autocomplete="off" style="margin-top:10px">
       <div id="o-list"></div>
     </div>
   </section>
@@ -181,7 +187,7 @@ function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()
 
 let store = load();
 function load(){try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s)return s;}catch(e){}
-  return {orders:{},ordercats:{},expiry:{},tasks:{},reminders:{},tab:'orders',ocat:'__all__',theme:'auto'};}
+  return {orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},tab:'orders',osrc:'',ocat:'__all__',theme:'auto'};}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
 let refs = {}; // firebase refs per section
 
@@ -197,27 +203,39 @@ function setTab(t){store.tab=t;save();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));}
 
-// ---- ORDERS (categories + on-hand / to-order) ----
-function cats(){return arr(store.ordercats).sort((a,b)=>(a.ts||0)-(b.ts||0));}
-function renderCats(){const C=$('o-cats');if(!C)return;
+// ---- ORDERS (suppliers → categories → on-hand/to-order) ----
+function srcs(){return arr(store.ordersrc).sort((a,b)=>(a.ts||0)-(b.ts||0));}
+function curSrc(){const l=srcs();if(!l.length)return '';if(!store.osrc||!l.some(s=>s.name===store.osrc)){store.osrc=l[0].name;}return store.osrc;}
+function renderSrcs(){const C=$('o-srcs');if(!C)return;const cur=curSrc();
+  let h='';for(const s of srcs())h+='<button data-src="'+esc(s.name)+'" aria-pressed="'+(s.name===cur)+'">'+esc(s.name)+'</button>';
+  h+='<button class="adds" id="o-addsrc">＋ Supplier</button>';C.innerHTML=h;}
+function catsIn(src){const seen=[];for(const it of arr(store.orders))if(it.src===src&&it.cat&&!seen.includes(it.cat))seen.push(it.cat);return seen.sort();}
+function renderCats(){const C=$('o-cats');if(!C)return;const cs=catsIn(curSrc());
   let h='<button data-cat="__all__" aria-pressed="'+(store.ocat==='__all__')+'">All</button>';
-  for(const c of cats())h+='<button data-cat="'+esc(c.name)+'" aria-pressed="'+(store.ocat===c.name)+'">'+esc(c.name)+'</button>';
-  h+='<button class="addc" id="o-addcat">＋ Category</button>';
-  C.innerHTML=h;}
+  for(const c of cs)h+='<button data-cat="'+esc(c)+'" aria-pressed="'+(store.ocat===c)+'">'+esc(c)+'</button>';
+  h+='<button class="addc" id="o-addcat">＋ Category</button>';C.innerHTML=h;}
+$('o-srcs').addEventListener('click',e=>{
+  if(e.target.id==='o-addsrc'){const n=prompt('New supplier / list (e.g. Vegetable, Drinks, QSL, SDS):');if(n&&n.trim()){write('ordersrc',nid(),{name:n.trim(),ts:Date.now()});store.osrc=n.trim();store.ocat='__all__';save();renderSrcs();renderCats();renderOrders();}return;}
+  const b=e.target.closest('[data-src]');if(b){store.osrc=b.getAttribute('data-src');store.ocat='__all__';save();renderSrcs();renderCats();renderOrders();}});
 $('o-cats').addEventListener('click',e=>{
-  if(e.target.id==='o-addcat'){const n=prompt('New category (e.g. Vegetables, Coca-Cola):');if(n&&n.trim()){write('ordercats',nid(),{name:n.trim(),ts:Date.now()});store.ocat=n.trim();save();}return;}
+  if(e.target.id==='o-addcat'){const n=prompt('New category in '+(curSrc()||'this list')+' (e.g. Secco, Congelato, Fresco):');if(n&&n.trim()){store.ocat=n.trim();save();renderCats();}return;}
   const b=e.target.closest('[data-cat]');if(b){store.ocat=b.getAttribute('data-cat');save();renderCats();renderOrders();}});
-$('o-add').onclick=()=>{const name=$('o-name').value.trim();if(!name)return;
-  let cat=store.ocat;if(cat==='__all__'){const l=cats();if(!l.length){alert('Add a category first (tap ＋ Category).');return;}cat=l[0].name;}
-  write('orders',nid(),{name,cat,have:num($('o-have').value),order:num($('o-order').value),ts:Date.now()});
+$('o-add').onclick=()=>{const name=$('o-name').value.trim();if(!name)return;const src=curSrc();
+  if(!src){alert('Add a supplier first (tap ＋ Supplier).');return;}
+  const cat=(store.ocat&&store.ocat!=='__all__')?store.ocat:'';
+  write('orders',nid(),{name,src,cat,have:num($('o-have').value),order:num($('o-order').value),ts:Date.now()});
   $('o-name').value='';$('o-have').value='';$('o-order').value='';};
-function renderOrders(){const L=$('o-list');let items=arr(store.orders);
-  if(store.ocat!=='__all__')items=items.filter(it=>it.cat===store.ocat);
+let oq='';
+$('o-search').oninput=()=>{oq=$('o-search').value;renderOrders();};
+function renderOrders(){const L=$('o-list');const src=curSrc();const q=oq.toLowerCase().trim();
+  let items=arr(store.orders).filter(it=>it.src===src);
+  if(q)items=items.filter(it=>(it.name||'').toLowerCase().includes(q));
+  else if(store.ocat!=='__all__')items=items.filter(it=>(it.cat||'')===store.ocat);
   items.sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.ts||0)-(b.ts||0));
-  if(!items.length){L.innerHTML='<div class="empty">No items here yet. Add one above 👆</div>';return;}
-  let html='',cur=null,showCat=(store.ocat==='__all__');
+  if(!items.length){L.innerHTML='<div class="empty">'+(q?'No match for "'+esc(oq)+'"':'No items here yet. Add one above 👆')+'</div>';return;}
+  let html='',cur=null,showCat=(!q&&store.ocat==='__all__');
   for(const it of items){
-    if(showCat&&it.cat!==cur){cur=it.cat;html+='<div class="ocat">'+esc(it.cat||'(no category)')+'</div>';}
+    if(showCat&&(it.cat||'')!==cur){cur=it.cat||'';if(cur)html+='<div class="ocat">'+esc(cur)+'</div>';}
     html+=`<div class="item"><div class="nm">${esc(it.name)}</div>
       <div style="display:flex;gap:8px;align-items:center">
         <label class="qty">LEFT<input type="text" inputmode="decimal" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
@@ -276,7 +294,7 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
 
 let _rendering=false;
 function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
-  renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();
+  renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();
   // keep the page where it was, and don't yank focus while someone is typing a quantity
   window.scrollTo(0,y);
   if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again){again.focus();const v=again.value;again.value='';again.value=v;}}
@@ -313,7 +331,7 @@ try{
   firebase.initializeApp(firebaseConfig);
   const db=firebase.database();
   if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
-  ['orders','ordercats','expiry','tasks','reminders'].forEach(sec=>{
+  ['orders','ordercats','ordersrc','expiry','tasks','reminders'].forEach(sec=>{
     const r=db.ref('pocket/'+sec);refs[sec]=r;
     r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
       ()=>setSync('⚠ Offline — showing this phone','warn'));
