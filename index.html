@@ -116,8 +116,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="chips" id="o-cats"></div>
       <div class="add" style="grid-template-columns:1fr"><input class="t" id="o-name" placeholder="Item name" autocomplete="off"></div>
       <div class="add" style="grid-template-columns:1fr 1fr auto;margin-top:8px">
-        <input class="t" id="o-have" type="number" inputmode="decimal" step="any" placeholder="on hand">
-        <input class="t" id="o-order" type="number" inputmode="decimal" step="any" placeholder="to order">
+        <input class="t" id="o-have" type="text" inputmode="decimal" autocomplete="off" placeholder="on hand">
+        <input class="t" id="o-order" type="text" inputmode="decimal" autocomplete="off" placeholder="to order">
         <button class="addbtn" id="o-add">Add</button>
       </div>
       <div id="o-list"></div>
@@ -172,6 +172,7 @@ const $ = id => document.getElementById(id);
 const DAY = 86400000;
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = v => {const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n;}; // accepts "1,5" or "1.5"
 function midnight(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
 function addDays(d,n){const x=midnight(d);x.setDate(x.getDate()+n);return x;}
 function dayDiff(a,b){return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/DAY);}
@@ -208,7 +209,7 @@ $('o-cats').addEventListener('click',e=>{
   const b=e.target.closest('[data-cat]');if(b){store.ocat=b.getAttribute('data-cat');save();renderCats();renderOrders();}});
 $('o-add').onclick=()=>{const name=$('o-name').value.trim();if(!name)return;
   let cat=store.ocat;if(cat==='__all__'){const l=cats();if(!l.length){alert('Add a category first (tap ＋ Category).');return;}cat=l[0].name;}
-  write('orders',nid(),{name,cat,have:+($('o-have').value||0),order:+($('o-order').value||0),ts:Date.now()});
+  write('orders',nid(),{name,cat,have:num($('o-have').value),order:num($('o-order').value),ts:Date.now()});
   $('o-name').value='';$('o-have').value='';$('o-order').value='';};
 function renderOrders(){const L=$('o-list');let items=arr(store.orders);
   if(store.ocat!=='__all__')items=items.filter(it=>it.cat===store.ocat);
@@ -219,8 +220,8 @@ function renderOrders(){const L=$('o-list');let items=arr(store.orders);
     if(showCat&&it.cat!==cur){cur=it.cat;html+='<div class="ocat">'+esc(it.cat||'(no category)')+'</div>';}
     html+=`<div class="item"><div class="nm">${esc(it.name)}</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <label class="qty">LEFT<input type="number" inputmode="decimal" step="any" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
-        <label class="qty">ORDER<input type="number" inputmode="decimal" step="any" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
+        <label class="qty">LEFT<input type="text" inputmode="decimal" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
+        <label class="qty">ORDER<input type="text" inputmode="decimal" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
         <button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button></div></div>`;
   }
   L.innerHTML=html;
@@ -281,7 +282,7 @@ document.addEventListener('click',e=>{
   const dn=e.target.closest('[data-done]'); if(dn){const id=dn.getAttribute('data-done');const t=store.tasks[id];if(t)patch('tasks',id,{done:!t.done});return;}
   const del=e.target.closest('[data-del]'); if(del){const [sec,id,name]=del.getAttribute('data-del').split('|');askDel(sec,id,name);}
 });
-document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f){const p=f.getAttribute('data-field').split('|');patch(p[0],p[1],{[p[2]]:+f.value||0});}});
+document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f){const p=f.getAttribute('data-field').split('|');patch(p[0],p[1],{[p[2]]:num(f.value)});}});
 ['o-name','o-have','o-order'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('o-add').click();}));
 ['e-name','e-days'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('e-add').click();}));
 
