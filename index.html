@@ -92,6 +92,9 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .cal-cell.sel{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
 .cal-cell .dot{position:absolute;left:50%;transform:translateX(-50%);bottom:5px;width:6px;height:6px;border-radius:50%;background:var(--gold-d)}
 .cal-cell.sel .dot{background:var(--on-gold)}
+.cal-cell.busy{color:var(--red)}
+.cal-cell.busy::after{content:'';position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--red)}
+.cal-cell.sel.busy{color:var(--on-gold)}
 .chk{width:26px;height:26px;border:2px solid var(--mute);border-radius:7px;background:none;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--green);flex:none}
 .item.done .nm{text-decoration:line-through;color:var(--mute)}
 .x{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 6px;line-height:1}
@@ -187,9 +190,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="card">
       <div class="cal-head"><button class="calnav" id="pl-prev">‹</button><h2 id="pl-title">—</h2><button class="calnav" id="pl-next">›</button></div>
       <div id="pl-cal"></div>
+      <p class="sub" style="margin-top:8px"><span style="color:var(--red);font-weight:700">● red</span> = busy expected — IT / German / Austrian holiday or sale season (border transit)</p>
     </div>
     <div class="card">
       <h2 id="pl-seldate" style="font-size:16px">—</h2>
+      <p class="sub" id="pl-busy" style="color:var(--red);font-weight:700;margin:2px 0 6px"></p>
       <p class="hint">Write the note for this day — it saves by itself.</p>
       <textarea class="t" id="pl-note" rows="5" placeholder="Type a note for this day…" style="min-height:130px"></textarea>
       <p class="sub" id="pl-saved" style="margin-top:6px;min-height:16px"></p>
@@ -325,6 +330,18 @@ function renderReminders(){const L=$('r-list');const items=arr(store.reminders).
 let _rendering=false;
 // ---- PLANNER (calendar + one note per day) ----
 function fmtFull(d){return WD[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
+// Easter Sunday (month 0-based) for a year
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mo=Math.floor((a+11*h+22*l)/451),mm=Math.floor((h+l-7*mo+114)/31),dd=((h+l-7*mo+114)%31)+1;return {m:mm-1,d:dd};}
+// Busy at the Brennero border outlet: IT + German + Austrian holidays (locals & transit) + IT sale seasons
+function busyReason(y,m,d){const dt=new Date(y,m,d),md=(m+1)+'-'+d;
+  const fixed={'1-1':'New Year','1-6':'Epiphany','5-1':'Labour Day','4-25':'Liberazione (IT)','6-2':'Festa Repubblica (IT)','8-15':'Ferragosto','10-3':'German Unity Day','10-26':'Austria National Day','11-1':'All Saints','12-8':'Immacolata','12-25':'Christmas','12-26':'St Stephen'};
+  if(fixed[md])return fixed[md];
+  const e=easter(y),off=Math.round((dt-new Date(y,e.m,e.d))/86400000);
+  const eb={'-2':'Good Friday','0':'Easter','1':'Easter Monday','39':'Ascension','50':'Whit Monday','60':'Corpus Christi'};
+  if(eb[String(off)])return eb[String(off)];
+  const inR=(a,b)=>dt>=new Date(y,a[0],a[1])&&dt<=new Date(y,b[0],b[1]);
+  if(inR([0,2],[1,15])||inR([6,5],[7,20]))return 'Saldi (sale season)';
+  return null;}
 function renderPlanner(){const cal=$('pl-cal');if(!cal)return;const mo=store.pmon||{y:new Date().getFullYear(),m:new Date().getMonth()};store.pmon=mo;
   const y=mo.y,m=mo.m,first=new Date(y,m,1),startDow=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   const P=store.planner||{};
@@ -333,11 +350,13 @@ function renderPlanner(){const cal=$('pl-cal');if(!cal)return;const mo=store.pmo
   let h='<div class="cal-dow">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(function(d){return '<span>'+d+'</span>';}).join('')+'</div><div class="cal-grid">';
   for(let i=0;i<startDow;i++)h+='<div class="cal-cell empty"></div>';
   for(let d=1;d<=days;d++){const iso=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-    const cls=['cal-cell'];if(iso===todayISO)cls.push('today');if(iso===store.psel)cls.push('sel');
+    const cls=['cal-cell'];if(iso===todayISO)cls.push('today');if(iso===store.psel)cls.push('sel');if(busyReason(y,m,d))cls.push('busy');
     const has=P[iso]&&P[iso].text;
     h+='<button class="'+cls.join(' ')+'" data-date="'+iso+'">'+d+(has?'<span class="dot"></span>':'')+'</button>';}
   h+='</div>';cal.innerHTML=h;renderPlanDay();}
 function renderPlanDay(){const sel=store.psel;$('pl-seldate').textContent=sel?fmtFull(new Date(sel+'T00:00')):'Pick a date';
+  const dd=sel?new Date(sel+'T00:00'):null,br=dd?busyReason(dd.getFullYear(),dd.getMonth(),dd.getDate()):null;
+  $('pl-busy').textContent=br?('🔴 Busy expected — '+br):'';
   const ta=$('pl-note');if(ta&&document.activeElement!==ta){ta.value=(store.planner[sel]&&store.planner[sel].text)||'';}
   $('pl-saved').textContent='';}
 $('pl-prev').onclick=()=>{const m=store.pmon;let y=m.y,mm=m.m-1;if(mm<0){mm=11;y--;}store.pmon={y:y,m:mm};save();renderPlanner();};
