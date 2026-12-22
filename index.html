@@ -224,8 +224,9 @@ function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
 
 let store = load();
-function load(){try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s)return s;}catch(e){}
-  return {orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};}
+function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
+  try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s&&typeof s==='object')return {...def,...s};}catch(e){}
+  return def;}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
 let refs = {}; // firebase refs per section
 
