@@ -178,11 +178,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <h2>Crew tasks</h2>
       <p class="hint">Tick when done. Add who it's for and a due date if you like.</p>
       <div class="add"><input class="t" id="t-text" placeholder="e.g. Clean the coffee machine" autocomplete="off"></div>
-      <div class="add two" style="margin-top:8px">
-        <input class="t" id="t-who" placeholder="who (optional)" autocomplete="off">
-        <input class="t" id="t-due" type="date">
-      </div>
-      <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="t-add">Add task</button></div>
+      <div class="add" style="margin-top:8px"><input class="t" id="t-who" placeholder="who (optional)" autocomplete="off"></div>
+      <div class="add row" style="margin-top:8px"><input class="t" id="t-due" type="date"><button class="addbtn" id="t-add">Add task</button></div>
       <div id="t-list"></div>
     </div>
   </section>
