@@ -96,6 +96,15 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .cal-cell.busy{color:var(--red)}
 .cal-cell.busy::after{content:'';position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--red)}
 .cal-cell.sel.busy{color:var(--on-gold)}
+.wrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.wcard{flex:0 0 auto;width:60px;text-align:center;border:1px solid var(--line);border-radius:12px;padding:8px 4px;background:var(--field)}
+.wcard.wet{border-color:var(--blue);background:var(--blue-bg)}
+.wcard.today{border-color:var(--gold)}
+.wd{font-size:11px;font-weight:700;color:var(--mute)}
+.wdt{font-size:11px;color:var(--mute)}
+.wic{font-size:22px;margin:2px 0;line-height:1}
+.wt{font-weight:700;font-size:14px}
+.wr{font-size:10px;color:var(--blue);font-weight:700}
 .chk{width:26px;height:26px;border:2px solid var(--mute);border-radius:7px;background:none;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--green);flex:none}
 .item.done .nm{text-decoration:line-through;color:var(--mute)}
 .x{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 6px;line-height:1}
@@ -190,6 +199,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
   <!-- PLANNER -->
   <section class="panel" id="p-planner">
+    <div class="card">
+      <h2>Weather · Brennero (14 days)</h2>
+      <p class="hint">💧 = rain chance. Rain + weekend/holiday usually = more people — get ready to order.</p>
+      <div id="pl-weather"><p class="sub">Loading weather…</p></div>
+    </div>
     <div class="card">
       <div class="cal-head"><button class="calnav" id="pl-prev">‹</button><h2 id="pl-title">—</h2><button class="calnav" id="pl-next">›</button></div>
       <div id="pl-cal"></div>
@@ -373,6 +387,20 @@ $('pl-note').addEventListener('change',()=>{const sel=store.psel;if(!sel)return;
   if(v)write('planner',sel,{text:v,ts:Date.now()});else remove('planner',sel);
   $('pl-saved').textContent='✓ saved';});
 
+// ---- WEATHER (Brennero only, free Open-Meteo, 14-day) ----
+let weather=null;
+function wIcon(c){if(c===0)return'☀️';if(c<=2)return'🌤️';if(c===3)return'☁️';if(c<=48)return'🌫️';if(c<=57)return'🌦️';if(c<=67)return'🌧️';if(c<=77)return'🌨️';if(c<=82)return'🌧️';if(c<=86)return'🌨️';return'⛈️';}
+function renderWeather(){const w=$('pl-weather');if(!w||!weather)return;const todayISO=toISO(midnight(new Date()));
+  let h='<div class="wrow">';
+  for(let i=0;i<weather.time.length;i++){const d=new Date(weather.time[i]+'T00:00'),rain=weather.precipitation_probability_max[i]||0;
+    const cls='wcard'+(rain>=50?' wet':'')+(weather.time[i]===todayISO?' today':'');
+    h+='<div class="'+cls+'"><div class="wd">'+WD[d.getDay()].slice(0,2)+'</div><div class="wdt">'+d.getDate()+'/'+(d.getMonth()+1)+'</div><div class="wic">'+wIcon(weather.weather_code[i])+'</div><div class="wt">'+Math.round(weather.temperature_2m_max[i])+'°</div><div class="wr">💧'+rain+'%</div></div>';}
+  h+='</div>';w.innerHTML=h;}
+async function loadWeather(){try{
+  const u='https://api.open-meteo.com/v1/forecast?latitude=46.9966&longitude=11.5065&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=14&timezone=Europe%2FRome';
+  const r=await fetch(u),j=await r.json();weather=j.daily;renderWeather();
+}catch(e){const w=$('pl-weather');if(w)w.innerHTML='<p class="sub">⚠ Weather unavailable right now — check your internet.</p>';}}
+
 function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
   renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();
   // keep the page where it was, and don't yank focus while someone is typing a quantity
@@ -405,7 +433,7 @@ $('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=loc
 applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
 store.psel = toISO(midnight(new Date()));
 store.pmon = {y:new Date().getFullYear(), m:new Date().getMonth()};
-setTab(store.tab||'orders');render();applyLock();
+setTab(store.tab||'orders');render();applyLock();loadWeather();
 
 const firebaseConfig={apiKey:"AIzaSyB9FYv7_bloJkCIDo5uoxOAqy_X-2JxhEs",authDomain:"nudgeboy.firebaseapp.com",databaseURL:"https://nudgeboy-default-rtdb.europe-west1.firebasedatabase.app",projectId:"nudgeboy",storageBucket:"nudgeboy.firebasestorage.app",messagingSenderId:"394105890983",appId:"1:394105890983:web:e6114746a9087bf0cc1382"};
 function setSync(t,cls){const el=$('sync');if(el){el.textContent=t;el.className='sync'+(cls?' '+cls:'');}}
