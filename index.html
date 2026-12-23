@@ -39,9 +39,10 @@ h1 span{color:var(--gold)}
 #refresh{font-size:18px;padding:0 12px}
 .sync{color:#9a958b;font-size:12px;margin:6px 0 0;min-height:15px}
 .sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:12px}
-.tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 1px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px}
-.tabs button .ic{font-size:18px}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin-top:12px}
+.tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 0;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs button .ic{font-size:16px}
+#p-cash iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--line);border-radius:14px;background:var(--bg);display:block}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:14px 16px 48px}
 .panel{display:none}
@@ -133,8 +134,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button data-tab="orders"   aria-selected="true"><span class="ic">📋</span>Orders</button>
       <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry</button>
       <button data-tab="tasks"    aria-selected="false"><span class="ic">✅</span>Tasks</button>
-      <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Reminders</button>
+      <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Notes</button>
       <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
+      <button data-tab="cash"     aria-selected="false"><span class="ic">💶</span>Cash</button>
     </div>
   </div>
 </header>
@@ -225,6 +227,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
   </section>
 
+  <!-- CASH -->
+  <section class="panel" id="p-cash">
+    <iframe id="cashFrame" data-src="https://nudgeboy18-arch.github.io/cash-count/" title="Cash Count" allow="camera; fullscreen; clipboard-write; clipboard-read" loading="lazy"></iframe>
+    <p class="sub" style="margin-top:8px;text-align:center">💶 Cash Count — cash-up, bills &amp; coins, €5 rounding, history. Saved on this phone.</p>
+  </section>
+
   <p class="foot">Shared across your team's phones in real time.<br>Works offline too — changes sync when back online.</p>
 </main>
 
@@ -261,7 +269,8 @@ const nid = () => 'i'+Date.now()+Math.floor(Math.random()*1000);
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function setTab(t){store.tab=t;save();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));}
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
+  if(t==='cash'){const f=$('cashFrame');if(f&&!f.src)f.src=f.dataset.src;}}
 
 // ---- ORDERS (suppliers → categories → on-hand/to-order) ----
 function srcs(){return arr(store.ordersrc).sort((a,b)=>(a.ts||0)-(b.ts||0));}
