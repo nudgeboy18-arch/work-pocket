@@ -42,10 +42,10 @@ h1 span{color:var(--gold)}
 .tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:12px}
 .tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 0;font-size:9px;letter-spacing:-.2px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .tabs button .ic{font-size:15px}
-#p-cash iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--line);border-radius:14px;background:var(--bg);display:block}
+#p-cash iframe{width:100%;height:calc(100dvh - 160px);min-height:460px;border:1px solid var(--line);border-radius:14px;background:var(--bg);display:block}
 .chatname{margin-bottom:10px}
-#p-chat .chatwrap{display:flex;flex-direction:column;height:calc(100vh - 290px);min-height:380px}
-.chatmsgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+#p-chat .chatwrap{display:flex;flex-direction:column;height:calc(100dvh - 300px);min-height:300px}
+.chatmsgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
 .msg{max-width:82%;padding:8px 11px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
 .msg .who{font-size:11px;font-weight:700;color:var(--gold-d);margin-bottom:2px}
 .msg .tx{font-size:14px;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
@@ -55,6 +55,8 @@ h1 span{color:var(--gold)}
 .msg.me .tm{color:rgba(0,0,0,.45)}
 .chatbar{display:flex;gap:8px;margin-top:10px}
 .chatbar input{flex:1}
+body.chatmode{overflow:hidden}
+body.chatmode #p-chat .card{margin-bottom:0}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:14px 16px 48px}
 .panel{display:none}
@@ -301,6 +303,7 @@ function setTab(t){store.tab=t;save();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
   if(t==='cash'){const f=$('cashFrame');if(f&&!f.src)f.src=f.dataset.src;}
+  document.body.classList.toggle('chatmode',t==='chat');
   if(t==='chat'){chatStick=true;renderChat();}}
 
 // ---- ORDERS (suppliers → categories → on-hand/to-order) ----
