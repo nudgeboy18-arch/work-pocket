@@ -152,7 +152,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <p class="sync" id="sync">Connecting…</p>
     <div class="tabs" role="tablist">
       <button data-tab="orders"   aria-selected="true"><span class="ic">📋</span>Orders</button>
-      <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry</button>
+      <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry<span class="cdot" id="exDot"></span></button>
       <button data-tab="tasks"    aria-selected="false"><span class="ic">✅</span>Tasks</button>
       <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Notes</button>
       <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
@@ -369,6 +369,7 @@ function expInfo(it){const start=it.start?midnight(new Date(it.start+'T00:00')):
   else if(left<=7){cls='b-amber';txt=left+(left===1?' day left':' days left');}
   return {exp,cls,txt};}
 function renderExpiry(){const L=$('e-list');const items=arr(store.expiry).map(it=>({...it,_i:expInfo(it)})).sort((a,b)=>+a._i.exp-+b._i.exp);
+  const exDot=$('exDot');if(exDot)exDot.classList.toggle('on',items.some(it=>it._i.cls==='b-red'));
   L.innerHTML=items.length?'':'<div class="empty">No products yet. Add one above 👆</div>';
   for(const it of items){const el=document.createElement('div');el.className='item';
     el.innerHTML=`<div><div class="nm">${esc(it.name)}</div><div class="sub">${it.days} day shelf life · exp ${fmtD(it._i.exp)}</div></div>
