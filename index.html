@@ -439,16 +439,23 @@ $('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=loc
 // ---- backup & restore ----
 const BK_SECS=['orders','ordercats','ordersrc','expiry','tasks','reminders','planner'];
 function bkMsg(t){const e=$('bk-msg');if(e)e.textContent=t;}
-$('bk-export').onclick=()=>{
+$('bk-export').onclick=async()=>{
+  bkMsg('Preparing backup…');
   try{
     const data={_app:'burger-king-planner',_version:1,_date:new Date().toISOString()};
-    BK_SECS.forEach(s=>data[s]=store[s]||{});
+    let total=0;
+    for(const s of BK_SECS){
+      let v=store[s]||{};
+      try{if(window.firebase&&firebase.database){const snap=await firebase.database().ref('pocket/'+s).once('value');v=snap.val()||{};}}catch(e){}
+      data[s]=v;total+=Object.keys(v).length;
+    }
+    if(total===0){bkMsg('⚠ No data to back up yet. Tap ↻ at the top first, then try again.');return;}
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
     const d=new Date(),st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     a.href=url;a.download='bk-planner-backup-'+st+'.json';document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
-    bkMsg('✓ Backup saved to your downloads ('+st+').');
+    bkMsg('✓ Backup saved to your downloads — '+total+' items ('+st+').');
   }catch(e){bkMsg('⚠ Could not export: '+e.message);}
 };
 $('bk-import').onclick=()=>$('bk-file').click();
