@@ -57,6 +57,12 @@ h1 span{color:var(--gold)}
 .chatbar input{flex:1}
 body.chatmode{overflow:hidden}
 body.chatmode #p-chat .card{margin-bottom:0}
+.tabs button{position:relative}
+.cdot{display:none;position:absolute;top:5px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red);border:1px solid var(--bg)}
+.cdot.on{display:block}
+.msg{position:relative}
+.msg .x{position:absolute;top:3px;right:5px;border:0;background:transparent;color:var(--mute);font-size:12px;line-height:1;cursor:pointer;padding:3px}
+.msg.me .x{color:rgba(0,0,0,.45)}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:14px 16px 48px}
 .panel{display:none}
@@ -151,7 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Notes</button>
       <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
       <button data-tab="cash"     aria-selected="false"><span class="ic">💶</span>Cash</button>
-      <button data-tab="chat"     aria-selected="false"><span class="ic">💬</span>Chat</button>
+      <button data-tab="chat"     aria-selected="false"><span class="ic">💬</span>Chat<span class="cdot" id="chDot"></span></button>
     </div>
   </div>
 </header>
@@ -245,7 +251,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <!-- CHAT -->
   <section class="panel" id="p-chat">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Team chat</h2><button class="lockbtn" id="ch-clear" style="display:none">🗑 Clear</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Team chat</h2><div style="display:flex;gap:6px"><button class="lockbtn" id="ch-sound">🔔</button><button class="lockbtn" id="ch-clear" style="display:none">🗑 Clear</button></div></div>
       <p class="hint">Messages sync to all phones. Set your name once below.</p>
       <div class="chatname"><input class="t" id="ch-name" placeholder="Your name" autocomplete="off"></div>
       <div class="chatwrap">
@@ -285,7 +291,7 @@ function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
 
 let store = load();
-function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},chat:{},chatName:'',tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
+function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},chat:{},chatName:'',chatRead:0,chatSound:true,tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
   try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s&&typeof s==='object')return {...def,...s};}catch(e){}
   return def;}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
@@ -304,7 +310,7 @@ function setTab(t){store.tab=t;save();
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
   if(t==='cash'){const f=$('cashFrame');if(f&&!f.src)f.src=f.dataset.src;}
   document.body.classList.toggle('chatmode',t==='chat');
-  if(t==='chat'){chatStick=true;renderChat();}}
+  if(t==='chat'){chatStick=true;store.chatRead=Date.now();save();renderChat();const d=$('chDot');if(d)d.classList.remove('on');}}
 
 // ---- ORDERS (suppliers → categories → on-hand/to-order) ----
 function srcs(){return arr(store.ordersrc).sort((a,b)=>(a.ts||0)-(b.ts||0));}
@@ -448,9 +454,11 @@ function renderWeather(){const w=$('pl-weather');if(!w||!weather)return;const to
   h+='</div>';w.innerHTML=h;}
 
 // ---- TEAM CHAT (Firebase-synced) ----
-let chatStick=true;
+let chatStick=true, chatMaxTs=0, chatInited=false, actx=null;
 function chatList(){const c=store.chat||{};return Object.keys(c).map(k=>({id:k,...c[k]})).sort((a,b)=>(a.ts||0)-(b.ts||0)).slice(-150);}
 function chatHint(t){const e=$('ch-hint');if(e){e.textContent=t;setTimeout(()=>{if(e.textContent===t)e.textContent='';},2500);}}
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=880;o.connect(g);g.connect(actx.destination);const n=actx.currentTime;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.18,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.28);o.start(n);o.stop(n+.3);}catch(e){}}
+function pruneChat(){if(!refs.chat||!store.chat)return;const cut=Date.now()-7*864e5;Object.keys(store.chat).forEach(k=>{const m=store.chat[k];if(m&&m.ts&&m.ts<cut)refs.chat.child(k).remove();});}
 function renderChat(){
   const box=$('ch-msgs');if(!box)return;
   const near=box.scrollHeight-box.scrollTop-box.clientHeight<60;
@@ -458,11 +466,15 @@ function renderChat(){
   box.innerHTML=msgs.length?msgs.map(m=>{
     const mine=me&&m.name===me;const t=m.ts?new Date(m.ts):null;
     const hh=t?String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'):'';
-    return '<div class="msg'+(mine?' me':'')+'">'+(mine?'':'<div class="who">'+esc(m.name||'?')+'</div>')+'<div class="tx">'+esc(m.text||'')+'</div><div class="tm">'+hh+'</div></div>';
+    return '<div class="msg'+(mine?' me':'')+'">'+(mine?'<button class="x" data-chatdel="'+m.id+'" title="Delete">✕</button>':'<div class="who">'+esc(m.name||'?')+'</div>')+'<div class="tx">'+esc(m.text||'')+'</div><div class="tm">'+hh+'</div></div>';
   }).join(''):'<p class="sub" style="text-align:center;margin:auto">No messages yet. Say hi! 👋</p>';
   if(chatStick||near)box.scrollTop=box.scrollHeight;
   const nf=$('ch-name');if(nf&&document.activeElement!==nf)nf.value=store.chatName||'';
   const cb=$('ch-clear');if(cb)cb.style.display=store.olock?'none':'';
+  const maxOther=msgs.reduce((a,m)=>(me&&m.name===me)?a:Math.max(a,m.ts||0),0);
+  if(chatInited&&maxOther>chatMaxTs&&store.chatSound!==false&&store.tab!=='chat')beep();
+  chatMaxTs=Math.max(chatMaxTs,maxOther);chatInited=true;
+  const dot=$('chDot');if(dot)dot.classList.toggle('on',store.tab!=='chat'&&maxOther>(store.chatRead||0));
 }
 function sendChat(){
   const inp=$('ch-text');if(!inp)return;const txt=inp.value.trim();const name=(store.chatName||'').trim();
@@ -470,12 +482,14 @@ function sendChat(){
   if(!txt)return;
   if(refs.chat)refs.chat.push({name:name,text:txt,ts:Date.now()});
   else{store.chat=store.chat||{};store.chat['l'+Date.now()]={name,text:txt,ts:Date.now()};save();renderChat();}
-  inp.value='';chatStick=true;
+  inp.value='';chatStick=true;pruneChat();
 }
 $('ch-name').addEventListener('change',()=>{store.chatName=$('ch-name').value.trim();save();renderChat();});
 $('ch-send').onclick=sendChat;
 $('ch-text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}});
 $('ch-clear').onclick=()=>{if(confirm('Clear ALL chat messages for everyone? This cannot be undone.')){if(refs.chat)refs.chat.set(null);else{store.chat={};save();renderChat();}}};
+$('ch-sound').onclick=()=>{store.chatSound=(store.chatSound===false);save();$('ch-sound').textContent=store.chatSound===false?'🔕':'🔔';if(store.chatSound!==false)beep();};
+$('ch-msgs').addEventListener('click',e=>{const b=e.target.closest('[data-chatdel]');if(!b)return;const id=b.getAttribute('data-chatdel');if(confirm('Delete your message?')){if(refs.chat)refs.chat.child(id).remove();else{if(store.chat)delete store.chat[id];save();renderChat();}}});
 async function loadWeather(){try{
   const u='https://api.open-meteo.com/v1/forecast?latitude=46.9966&longitude=11.5065&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=14&timezone=Europe%2FRome';
   const r=await fetch(u),j=await r.json();weather=j.daily;renderWeather();
@@ -553,6 +567,8 @@ applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='
 store.psel = toISO(midnight(new Date()));
 store.pmon = {y:new Date().getFullYear(), m:new Date().getMonth()};
 setTab(store.tab||'orders');render();applyLock();loadWeather();
+if($('ch-sound'))$('ch-sound').textContent=store.chatSound===false?'🔕':'🔔';
+setTimeout(pruneChat,6000);
 
 const firebaseConfig={apiKey:"AIzaSyB9FYv7_bloJkCIDo5uoxOAqy_X-2JxhEs",authDomain:"nudgeboy.firebaseapp.com",databaseURL:"https://nudgeboy-default-rtdb.europe-west1.firebasedatabase.app",projectId:"nudgeboy",storageBucket:"nudgeboy.firebasestorage.app",messagingSenderId:"394105890983",appId:"1:394105890983:web:e6114746a9087bf0cc1382"};
 function setSync(t,cls){const el=$('sync');if(el){el.textContent=t;el.className='sync'+(cls?' '+cls:'');}}
