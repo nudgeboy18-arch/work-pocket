@@ -213,6 +213,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <textarea class="t" id="pl-note" rows="5" placeholder="Type a note for this day…" style="min-height:130px"></textarea>
       <p class="sub" id="pl-saved" style="margin-top:6px;min-height:16px"></p>
     </div>
+    <div class="card">
+      <h2 style="font-size:16px">💾 Backup &amp; Restore</h2>
+      <p class="hint">Save a copy of everything (orders, planner, tasks, notes) to your phone. If data is ever lost, restore it here. Tip: do this once a week.</p>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="addbtn" id="bk-export" style="flex:1;background:var(--ok,#3a9d5d);border-color:var(--ok,#3a9d5d);color:#fff">⬇️ Export backup</button>
+        <button class="addbtn" id="bk-import" style="flex:1">⬆️ Restore</button>
+      </div>
+      <input type="file" id="bk-file" accept="application/json,.json" style="display:none">
+      <p class="sub" id="bk-msg" style="margin-top:8px;min-height:16px"></p>
+    </div>
   </section>
 
   <p class="foot">Shared across your team's phones in real time.<br>Works offline too — changes sync when back online.</p>
@@ -425,6 +435,38 @@ $('cfYes').onclick=()=>{if(del)remove(del.sec,del.id);$('confirm').close();};
 function applyTheme(){const t=store.theme||'auto';if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);}
 $('theme').onclick=()=>{const o=['auto','light','dark'];store.theme=o[(o.indexOf(store.theme||'auto')+1)%3];save();applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';};
 $('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=location.pathname+'?v='+Date.now();};
+
+// ---- backup & restore ----
+const BK_SECS=['orders','ordercats','ordersrc','expiry','tasks','reminders','planner'];
+function bkMsg(t){const e=$('bk-msg');if(e)e.textContent=t;}
+$('bk-export').onclick=()=>{
+  try{
+    const data={_app:'burger-king-planner',_version:1,_date:new Date().toISOString()};
+    BK_SECS.forEach(s=>data[s]=store[s]||{});
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    const d=new Date(),st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    a.href=url;a.download='bk-planner-backup-'+st+'.json';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    bkMsg('✓ Backup saved to your downloads ('+st+').');
+  }catch(e){bkMsg('⚠ Could not export: '+e.message);}
+};
+$('bk-import').onclick=()=>$('bk-file').click();
+$('bk-file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    let data;try{data=JSON.parse(rd.result);}catch(err){bkMsg('⚠ That file is not a valid backup.');$('bk-file').value='';return;}
+    if(!data||typeof data!=='object'||data._app!=='burger-king-planner'){bkMsg('⚠ That is not a Burger King Planner backup.');$('bk-file').value='';return;}
+    const when=(data._date||'').slice(0,10);
+    if(!confirm('Restore backup'+(when?' from '+when:'')+'?\n\nThis REPLACES the current data on ALL phones with the backup. Continue?')){$('bk-file').value='';return;}
+    BK_SECS.forEach(s=>{const v=(data[s]&&typeof data[s]==='object')?data[s]:{};if(refs[s])refs[s].set(v);else store[s]=v;});
+    if(!refs.orders){save();render();}
+    bkMsg('✓ Restored'+(when?' from '+when:'')+'. Syncing to all phones…');
+    $('bk-file').value='';
+  };
+  rd.readAsText(f);
+};
 
 // ---- init + cloud ----
 applyTheme();$('theme').textContent=store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
