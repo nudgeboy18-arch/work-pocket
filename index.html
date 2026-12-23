@@ -39,10 +39,22 @@ h1 span{color:var(--gold)}
 #refresh{font-size:18px;padding:0 12px}
 .sync{color:#9a958b;font-size:12px;margin:6px 0 0;min-height:15px}
 .sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
-.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin-top:12px}
-.tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 0;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px}
-.tabs button .ic{font-size:16px}
+.tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:12px}
+.tabs button{border:0;border-radius:12px 12px 0 0;min-height:52px;background:#34322e;color:#cfcac0;font-weight:600;padding:4px 0;font-size:9px;letter-spacing:-.2px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs button .ic{font-size:15px}
 #p-cash iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--line);border-radius:14px;background:var(--bg);display:block}
+.chatname{margin-bottom:10px}
+#p-chat .chatwrap{display:flex;flex-direction:column;height:calc(100vh - 290px);min-height:380px}
+.chatmsgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.msg{max-width:82%;padding:8px 11px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.msg .who{font-size:11px;font-weight:700;color:var(--gold-d);margin-bottom:2px}
+.msg .tx{font-size:14px;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.msg .tm{font-size:10px;color:var(--mute);margin-top:3px;text-align:right}
+.msg.me{align-self:flex-end;background:var(--gold);border-color:var(--gold)}
+.msg.me .tx{color:var(--on-gold)}
+.msg.me .tm{color:rgba(0,0,0,.45)}
+.chatbar{display:flex;gap:8px;margin-top:10px}
+.chatbar input{flex:1}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:14px 16px 48px}
 .panel{display:none}
@@ -137,6 +149,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Notes</button>
       <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
       <button data-tab="cash"     aria-selected="false"><span class="ic">💶</span>Cash</button>
+      <button data-tab="chat"     aria-selected="false"><span class="ic">💬</span>Chat</button>
     </div>
   </div>
 </header>
@@ -227,6 +240,23 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
   </section>
 
+  <!-- CHAT -->
+  <section class="panel" id="p-chat">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Team chat</h2><button class="lockbtn" id="ch-clear" style="display:none">🗑 Clear</button></div>
+      <p class="hint">Messages sync to all phones. Set your name once below.</p>
+      <div class="chatname"><input class="t" id="ch-name" placeholder="Your name" autocomplete="off"></div>
+      <div class="chatwrap">
+        <div class="chatmsgs" id="ch-msgs"></div>
+        <div class="chatbar">
+          <input class="t" id="ch-text" placeholder="Type a message…" autocomplete="off">
+          <button class="addbtn" id="ch-send">Send</button>
+        </div>
+        <p class="sub" id="ch-hint" style="min-height:14px;margin-top:4px"></p>
+      </div>
+    </div>
+  </section>
+
   <!-- CASH -->
   <section class="panel" id="p-cash">
     <iframe id="cashFrame" data-src="https://nudgeboy18-arch.github.io/cash-count/" title="Cash Count" allow="camera; fullscreen; clipboard-write; clipboard-read" loading="lazy"></iframe>
@@ -253,7 +283,7 @@ function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
 
 let store = load();
-function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
+function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},chat:{},chatName:'',tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
   try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s&&typeof s==='object')return {...def,...s};}catch(e){}
   return def;}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
@@ -270,7 +300,8 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 function setTab(t){store.tab=t;save();
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
-  if(t==='cash'){const f=$('cashFrame');if(f&&!f.src)f.src=f.dataset.src;}}
+  if(t==='cash'){const f=$('cashFrame');if(f&&!f.src)f.src=f.dataset.src;}
+  if(t==='chat'){chatStick=true;renderChat();}}
 
 // ---- ORDERS (suppliers → categories → on-hand/to-order) ----
 function srcs(){return arr(store.ordersrc).sort((a,b)=>(a.ts||0)-(b.ts||0));}
@@ -412,13 +443,43 @@ function renderWeather(){const w=$('pl-weather');if(!w||!weather)return;const to
     const cls='wcard'+(rain>=50?' wet':'')+(weather.time[i]===todayISO?' today':'');
     h+='<div class="'+cls+'"><div class="wd">'+WD[d.getDay()].slice(0,2)+'</div><div class="wdt">'+d.getDate()+'/'+(d.getMonth()+1)+'</div><div class="wic">'+wIcon(weather.weather_code[i])+'</div><div class="wt">'+Math.round(weather.temperature_2m_max[i])+'°</div><div class="wr">💧'+rain+'%</div></div>';}
   h+='</div>';w.innerHTML=h;}
+
+// ---- TEAM CHAT (Firebase-synced) ----
+let chatStick=true;
+function chatList(){const c=store.chat||{};return Object.keys(c).map(k=>({id:k,...c[k]})).sort((a,b)=>(a.ts||0)-(b.ts||0)).slice(-150);}
+function chatHint(t){const e=$('ch-hint');if(e){e.textContent=t;setTimeout(()=>{if(e.textContent===t)e.textContent='';},2500);}}
+function renderChat(){
+  const box=$('ch-msgs');if(!box)return;
+  const near=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  const me=(store.chatName||'').trim();const msgs=chatList();
+  box.innerHTML=msgs.length?msgs.map(m=>{
+    const mine=me&&m.name===me;const t=m.ts?new Date(m.ts):null;
+    const hh=t?String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'):'';
+    return '<div class="msg'+(mine?' me':'')+'">'+(mine?'':'<div class="who">'+esc(m.name||'?')+'</div>')+'<div class="tx">'+esc(m.text||'')+'</div><div class="tm">'+hh+'</div></div>';
+  }).join(''):'<p class="sub" style="text-align:center;margin:auto">No messages yet. Say hi! 👋</p>';
+  if(chatStick||near)box.scrollTop=box.scrollHeight;
+  const nf=$('ch-name');if(nf&&document.activeElement!==nf)nf.value=store.chatName||'';
+  const cb=$('ch-clear');if(cb)cb.style.display=store.olock?'none':'';
+}
+function sendChat(){
+  const inp=$('ch-text');if(!inp)return;const txt=inp.value.trim();const name=(store.chatName||'').trim();
+  if(!name){chatHint('Set your name first ↑');const nf=$('ch-name');if(nf)nf.focus();return;}
+  if(!txt)return;
+  if(refs.chat)refs.chat.push({name:name,text:txt,ts:Date.now()});
+  else{store.chat=store.chat||{};store.chat['l'+Date.now()]={name,text:txt,ts:Date.now()};save();renderChat();}
+  inp.value='';chatStick=true;
+}
+$('ch-name').addEventListener('change',()=>{store.chatName=$('ch-name').value.trim();save();renderChat();});
+$('ch-send').onclick=sendChat;
+$('ch-text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}});
+$('ch-clear').onclick=()=>{if(confirm('Clear ALL chat messages for everyone? This cannot be undone.')){if(refs.chat)refs.chat.set(null);else{store.chat={};save();renderChat();}}};
 async function loadWeather(){try{
   const u='https://api.open-meteo.com/v1/forecast?latitude=46.9966&longitude=11.5065&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=14&timezone=Europe%2FRome';
   const r=await fetch(u),j=await r.json();weather=j.daily;renderWeather();
 }catch(e){const w=$('pl-weather');if(w)w.innerHTML='<p class="sub">⚠ Weather unavailable right now — check your internet.</p>';}}
 
 function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act.getAttribute&&act.getAttribute('data-field');
-  renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();
+  renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();renderChat();
   // keep the page where it was, and don't yank focus while someone is typing a quantity
   window.scrollTo(0,y);
   if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again){again.focus();const v=again.value;again.value='';again.value=v;}}
@@ -496,7 +557,7 @@ try{
   firebase.initializeApp(firebaseConfig);
   const db=firebase.database();
   if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
-  ['orders','ordercats','ordersrc','expiry','tasks','reminders','planner'].forEach(sec=>{
+  ['orders','ordercats','ordersrc','expiry','tasks','reminders','planner','chat'].forEach(sec=>{
     const r=db.ref('pocket/'+sec);refs[sec]=r;
     r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
       ()=>setSync('⚠ Offline — showing this phone','warn'));
