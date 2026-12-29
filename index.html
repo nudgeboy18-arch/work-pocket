@@ -94,6 +94,26 @@ textarea.t{padding:10px 12px;min-height:60px;resize:vertical}
 .qty{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--mute);font-weight:700;letter-spacing:.03em}
 .qty input{width:56px;min-height:42px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--field);font-size:17px;font-weight:700;padding:0;-moz-appearance:textfield}
 .qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
+.date{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;text-align:center}
+.date button.nav{min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:24px;line-height:1}
+.date label{position:relative;font-weight:700;cursor:pointer;font-size:19px}
+.date label small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.date input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.todaybtn{width:100%;margin-top:10px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-weight:600;color:var(--mute)}
+.todaybtn.hot{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.seg button{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--mute);font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.exp{text-align:right}
+.exp .d{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-bottom:3px}
+.item.open{background:var(--field);border-radius:12px;padding:12px;margin:2px 0}
+.edit{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.edit input.t{background:var(--card)}
+.edit .ed-name{flex:1 1 100%}
+.edit .ed-days{flex:0 0 90px;width:90px;text-align:center}
+.mini{flex:1 1 auto;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-weight:600;font-size:14px}
+.mini.del{color:var(--red);border-color:var(--red)}
 .ocat{font-size:12px;color:var(--gold-d);font-weight:700;margin:10px 0 2px}
 .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap;border:0;cursor:pointer}
 .b-todo{background:var(--red-bg);color:var(--red)}
@@ -154,7 +174,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <p class="sync" id="sync">Connecting…</p>
     <div class="tabs" role="tablist">
       <button data-tab="orders"   aria-selected="true"><span class="ic">📋</span>Orders</button>
-      <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry<span class="cdot" id="exDot"></span></button>
+      <button data-tab="expiry"   aria-selected="false"><span class="ic">⏳</span>Expiry</button>
       <button data-tab="tasks"    aria-selected="false"><span class="ic">✅</span>Tasks</button>
       <button data-tab="reminders"aria-selected="false"><span class="ic">🔔</span>Notes</button>
       <button data-tab="planner"  aria-selected="false"><span class="ic">📅</span>Planner</button>
@@ -187,14 +207,31 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <!-- EXPIRY -->
   <section class="panel" id="p-expiry">
     <div class="card">
-      <h2>Expiry dates</h2>
-      <p class="hint">Expiry = date added + shelf life. 🟢 ok · 🟠 ≤7 days · 🔴 expired. Tap a product to edit.</p>
+      <p class="lab">START DATE (stock / production day)</p>
+      <div class="date">
+        <button class="nav" id="e-prev" aria-label="Previous day">‹</button>
+        <label><span id="e-date">—</span><small id="e-datesub">tap to change</small><input type="date" id="e-dateinput" aria-label="Start date"></label>
+        <button class="nav" id="e-next" aria-label="Next day">›</button>
+      </div>
+      <button class="todaybtn hot" id="e-today">● Today</button>
+    </div>
+    <div class="card">
+      <h2>Products</h2>
+      <p class="hint">Expiry = start date + shelf life. "Days left" counts down from today. Tap a product to edit.</p>
+      <div class="seg" role="group" aria-label="Sort">
+        <button id="e-sortexp">Soonest first</button>
+        <button id="e-sortname">By name</button>
+      </div>
+      <div id="e-list"></div>
+    </div>
+    <div class="card">
+      <h2>Add a product</h2>
+      <p class="hint">Name and how many days it lasts.</p>
       <div class="add two">
         <input class="t" id="e-name" placeholder="e.g. Birra Italy" autocomplete="off">
         <input class="t" id="e-days" type="number" inputmode="numeric" placeholder="days">
       </div>
       <div class="add row" style="margin-top:8px"><div></div><button class="addbtn" id="e-add">Add</button></div>
-      <div id="e-list"></div>
     </div>
   </section>
   <!-- TASKS -->
@@ -293,7 +330,7 @@ function toISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function fmtD(d){return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
 
 let store = load();
-function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},tasks:{},reminders:{},planner:{},chat:{},chatName:'',chatRead:0,chatSound:true,tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
+function load(){const def={orders:{},ordercats:{},ordersrc:{},expiry:{},products:{},esort:'exp',tasks:{},reminders:{},planner:{},chat:{},chatName:'',chatRead:0,chatSound:true,tab:'orders',osrc:'',ocat:'__all__',olock:true,psel:'',pmon:null,ptype:'Note',theme:'auto'};
   try{const s=JSON.parse(localStorage.getItem('pocket_v1'));if(s&&typeof s==='object')return {...def,...s};}catch(e){}
   return def;}
 function save(){localStorage.setItem('pocket_v1',JSON.stringify(store));}
@@ -345,6 +382,10 @@ function renderOrders(){const L=$('o-list');const src=curSrc();const q=oq.toLowe
   if(q)items=items.filter(it=>(it.name||'').toLowerCase().includes(q));
   else if(store.ocat!=='__all__')items=items.filter(it=>(it.cat||'')===store.ocat);
   items.sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.ts||0)-(b.ts||0));
+  // same rows as on screen? then only refresh the numbers, so the box being tapped or typed in stays alive
+  const sig=JSON.stringify([src,q,store.ocat,store.olock,items.map(it=>[it.id,it.name,it.cat||''])]);
+  if(items.length&&L._sig===sig){for(const it of items)for(const k of ['have','order']){const f=L.querySelector('[data-field="orders|'+it.id+'|'+k+'"]');if(f&&f!==document.activeElement){const v=String(it[k]||'');if(f.value!==v)f.value=v;}}return;}
+  L._sig=sig;
   if(!items.length){L.innerHTML='<div class="empty">'+(q?'No match for "'+esc(oq)+'"':'No items here yet. Add one above 👆')+'</div>';return;}
   let html='',cur=null,showCat=(!q&&store.ocat==='__all__');
   for(const it of items){
@@ -352,34 +393,60 @@ function renderOrders(){const L=$('o-list');const src=curSrc();const q=oq.toLowe
     const xb=store.olock?'':`<button class="x" data-del="orders|${it.id}|${esc(it.name)}">✕</button>`;
     html+=`<div class="item"><div class="nm">${esc(it.name)}</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <label class="qty">LEFT<input type="text" inputmode="decimal" data-field="orders|${it.id}|have" value="${it.have||0}"></label>
-        <label class="qty">ORDER<input type="text" inputmode="decimal" data-field="orders|${it.id}|order" value="${it.order||0}"></label>
+        <label class="qty">LEFT<input type="text" inputmode="decimal" data-field="orders|${it.id}|have" value="${it.have||''}"></label>
+        <label class="qty">ORDER<input type="text" inputmode="decimal" data-field="orders|${it.id}|order" value="${it.order||''}"></label>
         ${xb}</div></div>`;
   }
   L.innerHTML=html;
 }
 
-// ---- EXPIRY ----
+// ---- EXPIRY ---- (the original Expiry Tracker; shares its product list, "products" in the cloud)
+let eStart=midnight(new Date()),eOpen=null; // start date is not saved on purpose: today every time the app opens
+let eFollow=true; // still on "today"? then move along past midnight
+const isToday=d=>+midnight(d)===+midnight(new Date());
+function setStart(d){eStart=midnight(d);eFollow=isToday(eStart);renderExpiry(true);}
+$('e-prev').onclick=()=>setStart(addDays(eStart,-1));
+$('e-next').onclick=()=>setStart(addDays(eStart,1));
+$('e-today').onclick=()=>setStart(new Date());
+$('e-dateinput').onchange=e=>{if(e.target.value)setStart(new Date(e.target.value+'T00:00'));};
+$('e-sortexp').onclick=()=>{store.esort='exp';save();renderExpiry(true);};
+$('e-sortname').onclick=()=>{store.esort='name';save();renderExpiry(true);};
 $('e-add').onclick=()=>{const name=$('e-name').value.trim();const days=parseInt($('e-days').value,10);
-  if(!name||!(days>=0))return;write('expiry',nid(),{name,days,start:toISO(new Date()),ts:Date.now()});
+  if(!name||!(days>=0))return;eOpen=null;write('products','p'+Date.now(),{name,days});
   $('e-name').value='';$('e-days').value='';};
-function expInfo(it){const start=it.start?midnight(new Date(it.start+'T00:00')):midnight(new Date());
-  const exp=addDays(start,it.days||0);const today=midnight(new Date());
-  const ref=(+start>+today)?start:today;const left=dayDiff(ref,exp);
-  let cls='b-green',txt=left+' days left';
-  if(left<0){cls='b-red';txt=(-left)+' days ago · EXPIRED';}else if(left===0){cls='b-red';txt='EXPIRES TODAY';}
-  else if(left<=7){cls='b-amber';txt=left+(left===1?' day left':' days left');}
-  return {exp,cls,txt};}
-function renderExpiry(){const L=$('e-list');const items=arr(store.expiry).map(it=>({...it,_i:expInfo(it)})).sort((a,b)=>+a._i.exp-+b._i.exp);
-  const exDot=$('exDot');if(exDot)exDot.classList.toggle('on',items.some(it=>it._i.cls==='b-red'));
-  L.innerHTML=items.length?'':'<div class="empty">No products yet. Add one above 👆</div>';
-  for(const it of items){const el=document.createElement('div');el.className='item';
-    el.innerHTML=`<div><div class="nm">${esc(it.name)}</div><div class="sub">${it.days} day shelf life · exp ${fmtD(it._i.exp)}</div></div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span class="badge ${it._i.cls}">${it._i.txt}</span>
-        <button class="x" data-del="expiry|${it.id}|${esc(it.name)}">✕</button></div>`;
+$('e-list').addEventListener('click',e=>{
+  const sv=e.target.closest('[data-esave]');
+  if(sv){const id=sv.getAttribute('data-esave'),box=sv.closest('.item');const name=box.querySelector('.ed-name').value.trim(),days=parseInt(box.querySelector('.ed-days').value,10);
+    if(name&&days>=0){eOpen=null;write('products',id,{name,days});renderExpiry(true);}return;}
+  const op=e.target.closest('[data-eopen]');
+  if(op){const id=op.getAttribute('data-eopen');eOpen=eOpen===id?null:id;renderExpiry(true);}
+});
+function expInfo(exp){const today=midnight(new Date());
+  // start date in the future: count from that day; otherwise count down from today
+  const left=dayDiff(+eStart>+today?eStart:today,exp);
+  if(left<0)return {cls:'b-red',txt:(-left)+(left===-1?' day ago':' days ago')+' · EXPIRED'};
+  if(left===0)return {cls:'b-red',txt:'EXPIRES TODAY'};
+  if(left<=7)return {cls:'b-amber',txt:left+(left===1?' day left':' days left')};
+  return {cls:'b-green',txt:left+' days left'};}
+function renderExpiry(force){
+  if(eFollow)eStart=midnight(new Date());
+  const now=isToday(eStart);
+  $('e-date').textContent=WD[eStart.getDay()]+', '+fmtD(eStart);$('e-datesub').textContent=now?'today · tap to change':'tap to change';
+  $('e-dateinput').value=toISO(eStart);$('e-today').classList.toggle('hot',now);$('e-today').textContent=now?'● Today':'↩ Back to today';
+  const byName=store.esort==='name';$('e-sortexp').setAttribute('aria-pressed',!byName);$('e-sortname').setAttribute('aria-pressed',byName);
+  const L=$('e-list'),act=document.activeElement;
+  if(!force&&eOpen&&act&&act.tagName==='INPUT'&&L.contains(act))return; // someone is editing: a sync must not wipe what they typed
+  const items=arr(store.products).map(it=>({...it,days:+it.days||0})).map(it=>({...it,exp:addDays(eStart,it.days)}));
+  items.sort((a,b)=>byName?a.name.localeCompare(b.name):+a.exp-+b.exp||a.name.localeCompare(b.name));
+  L.innerHTML=items.length?'':'<div class="empty">No products yet. Add one below 👇</div>';
+  for(const it of items){const i=expInfo(it.exp),open=eOpen===it.id,el=document.createElement('div');el.className='item'+(open?' open':'');
+    el.innerHTML=`<div data-eopen="${it.id}"><div class="nm">${esc(it.name)}</div><div class="sub">${it.days} day shelf life</div></div>
+      <div class="exp" data-eopen="${it.id}"><div class="d">${fmtD(it.exp)}</div><span class="badge ${i.cls}">${i.txt}</span></div>`+(open?`
+      <div class="edit"><input class="t ed-name" value="${esc(it.name)}" aria-label="Product name"><input class="t ed-days" type="number" inputmode="numeric" value="${it.days}" aria-label="Shelf life in days">
+        <button class="mini" data-esave="${it.id}">Save</button><button class="mini del" data-del="products|${it.id}|${esc(it.name)}">Delete</button></div>`:'');
     L.appendChild(el);}
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderExpiry();});
 
 // ---- TASKS ----
 $('t-add').onclick=()=>{const text=$('t-text').value.trim();if(!text)return;
@@ -507,7 +574,7 @@ function render(){const y=window.scrollY,act=document.activeElement,fld=act&&act
   renderSrcs();renderCats();renderOrders();renderExpiry();renderTasks();renderReminders();renderPlanner();renderChat();
   // keep the page where it was, and don't yank focus while someone is typing a quantity
   if(store.tab!=='chat')window.scrollTo(0,y);
-  if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again){again.focus();const v=again.value;again.value='';again.value=v;}}
+  if(fld){const again=document.querySelector('[data-field="'+fld+'"]');if(again&&again!==act){again.focus();const v=again.value;again.value='';again.value=v;}}
 }
 
 // ---- clicks (delegated) ----
@@ -516,6 +583,8 @@ document.addEventListener('click',e=>{
   const dn=e.target.closest('[data-done]'); if(dn){const id=dn.getAttribute('data-done');const t=store.tasks[id];if(t)patch('tasks',id,{done:!t.done});return;}
   const del=e.target.closest('[data-del]'); if(del){const [sec,id,name]=del.getAttribute('data-del').split('|');askDel(sec,id,name);}
 });
+// tap a quantity = the old number is selected, so typing replaces it
+document.addEventListener('focusin',e=>{const f=e.target;if(f.matches&&f.matches('.qty input'))setTimeout(()=>{if(document.activeElement===f)f.setSelectionRange(0,f.value.length);},0);});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f){const p=f.getAttribute('data-field').split('|');patch(p[0],p[1],{[p[2]]:num(f.value)});}});
 ['o-name','o-have','o-order'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('o-add').click();}));
 ['e-name','e-days'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('e-add').click();}));
@@ -532,7 +601,8 @@ $('theme').onclick=()=>{const o=['auto','light','dark'];store.theme=o[(o.indexOf
 $('refresh').onclick=()=>{setSync('↻ Getting the latest…');location.href=location.pathname+'?v='+Date.now();};
 
 // ---- backup & restore ----
-const BK_SECS=['orders','ordercats','ordersrc','expiry','tasks','reminders','planner'];
+const refPath=s=>s==='products'?'products':'pocket/'+s; // products = shared with the Expiry Tracker app
+const BK_SECS=['orders','ordercats','ordersrc','expiry','products','tasks','reminders','planner'];
 function bkMsg(t){const e=$('bk-msg');if(e)e.textContent=t;}
 $('bk-export').onclick=async()=>{
   bkMsg('Preparing backup…');
@@ -541,7 +611,7 @@ $('bk-export').onclick=async()=>{
     let total=0;
     for(const s of BK_SECS){
       let v=store[s]||{};
-      try{if(window.firebase&&firebase.database){const snap=await firebase.database().ref('pocket/'+s).once('value');v=snap.val()||{};}}catch(e){}
+      try{if(window.firebase&&firebase.database){const snap=await firebase.database().ref(refPath(s)).once('value');v=snap.val()||{};}}catch(e){}
       data[s]=v;total+=Object.keys(v).length;
     }
     if(total===0){bkMsg('⚠ No data to back up yet. Tap ↻ at the top first, then try again.');return;}
@@ -562,7 +632,7 @@ $('bk-file').onchange=e=>{
     if(!data||typeof data!=='object'||data._app!=='burger-king-planner'){bkMsg('⚠ That is not a Burger King Planner backup.');$('bk-file').value='';return;}
     const when=(data._date||'').slice(0,10);
     if(!confirm('Restore backup'+(when?' from '+when:'')+'?\n\nThis REPLACES the current data on ALL phones with the backup. Continue?')){$('bk-file').value='';return;}
-    BK_SECS.forEach(s=>{const v=(data[s]&&typeof data[s]==='object')?data[s]:{};if(refs[s])refs[s].set(v);else store[s]=v;});
+    BK_SECS.forEach(s=>{if(s==='products'&&!data[s])return; /* older backups have no product list: keep the current one */const v=(data[s]&&typeof data[s]==='object')?data[s]:{};if(refs[s])refs[s].set(v);else store[s]=v;});
     if(!refs.orders){save();render();}
     bkMsg('✓ Restored'+(when?' from '+when:'')+'. Syncing to all phones…');
     $('bk-file').value='';
@@ -584,8 +654,8 @@ try{
   firebase.initializeApp(firebaseConfig);
   const db=firebase.database();
   if(firebase.auth)firebase.auth().signInAnonymously().catch(()=>{});
-  ['orders','ordercats','ordersrc','expiry','tasks','reminders','planner','chat'].forEach(sec=>{
-    const r=db.ref('pocket/'+sec);refs[sec]=r;
+  ['orders','ordercats','ordersrc','expiry','products','tasks','reminders','planner','chat'].forEach(sec=>{
+    const r=db.ref(refPath(sec));refs[sec]=r;
     r.on('value',snap=>{store[sec]=snap.val()||{};save();render();setSync('☁ Synced across your phones','ok');},
       ()=>setSync('⚠ Offline — showing this phone','warn'));
   });
